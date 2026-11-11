@@ -55,3 +55,13 @@ npm run dev                   # http://localhost:3001
 - access token(1분)은 메모리(Zustand, `entities/session`)에만 둡니다. 새로 고치면 사라지고, 처음 열 때 `/api/auth/refresh`로 다시 받습니다. 로그인해야 하는 API는 `authorizedFetch`로 부르고 401이면 refresh한 뒤 한 번만 다시 보냅니다.
 - CSRF: 세 경로 모두 POST만 받고, `Origin`이 `ADMIN_ORIGIN`과 다르면 403입니다. 웹은 요청 받은 주소(`Host`)와 견주지만, 어드민은 정한 주소 하나만 받아 미리 보기 배포 같은 다른 주소에서는 로그인할 수 없습니다.
 - refresh token은 쓸 때마다 바뀌어, refresh · 로그인 · 로그아웃은 Web Locks(`navigator.locks`)로 탭 사이에서도 하나씩 돕니다.
+- 로그인 화면은 애플 · 구글 · 디스코드 버튼만 있습니다(`features/auth`의 `LoginOptions`, 순서 · 문구 · 크기는 웹 로그인 시트와 같다). 애플 · 구글 버튼은 그 회사 스크립트가 그리고 nonce(`POST /v1/auth/{apple|google}/nonce`)는 버튼을 그릴 때 받습니다. 웹의 구글 One Tap은 두지 않습니다. 디스코드는 PKCE로 디스코드 화면을 다녀와 `/auth/discord/callback`에서 마칩니다.
+- 클라이언트 id 환경 변수가 비었거나 서버가 그 제공자를 꺼 두면(503 `PROVIDER_DISABLED`) 버튼을 숨깁니다. 모두 숨으면 "지금은 로그인할 수 없어요"입니다.
+
+### 운영자 판정
+
+- 운영자 화면은 모두 `src/app/(admin)` 아래이고 그 레이아웃이 `AdminGate`(`features/auth`)로 감쌉니다. 로그인 콜백(`/auth/discord/callback`)과 BFF만 이 밖에 있습니다.
+- 로그인하지 않았으면 로그인 버튼만 그립니다. 로그인했으면 `GET /v1/users/me`의 `roles`(토큰이 아니라 지금 DB의 역할)에 `ADMIN`이 있을 때만 셸과 화면을 그리고, 없으면 "운영자만 들어올 수 있어요"와 로그아웃만 그립니다. 판정이 끝나기 전에는 화면을 그리지 않아 화면의 API 요청도 나가지 않습니다.
+- 이 판정은 화면 편의입니다. 화면 코드(자바스크립트)는 누구나 받을 수 있고, `/v1/*` rewrites는 웹처럼 서버 API를 그대로 넘깁니다. 운영자만 볼 데이터와 쓰기는 서버가 ADMIN으로 막습니다(401 · 403). 판정 뒤 화면이 받은 403은 "운영자 권한을 확인하지 못했어요"로 알립니다.
+- 역할은 1분이 지난 뒤 창으로 돌아올 때 다시 읽어, 그 사이 ADMIN이 빠졌으면 화면을 닫습니다. 로그인한 사용자가 바뀌면(로그아웃 · 다른 계정) 불러온 데이터를 모두 버립니다.
+- 운영자 지정은 서버 DB에서 합니다(서버 조직 API "공통": `insert into user_roles (user_id, role) values ('<사용자 id>', 'ADMIN');`). `USER` 역할도 있어야 합니다(`GET /v1/users/me`가 USER로 막혀 있다). access token의 역할은 발급할 때 넣으므로 지정한 뒤 어드민을 새로 고쳐야(refresh) 쓰기가 됩니다.
