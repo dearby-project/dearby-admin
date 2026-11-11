@@ -35,8 +35,8 @@ import {
 } from '@/shared/ui';
 
 const COLUMNS = [
-  { label: '대상', className: 'w-[22%]' },
-  { label: '사유 · 내용' },
+  { label: '대상', className: 'w-[22%] min-w-32' },
+  { label: '사유 · 내용', className: 'min-w-64' },
   { label: '신고 시각', className: 'w-px whitespace-nowrap' },
   { label: '동작', hidden: true, className: 'w-px' },
 ];
@@ -167,7 +167,7 @@ function ReportRow({
       target="_blank"
       rel="noopener noreferrer"
       title="신고할 때의 이름이에요. 지금은 다른 사람이 쓰고 있을 수 있어요"
-      className="rounded-sm hover:underline"
+      className="rounded-sm underline underline-offset-2 hover:decoration-2"
     >
       {report.targetDisplayName}
     </a>

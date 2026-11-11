@@ -27,8 +27,8 @@ import {
 } from '@/shared/ui';
 
 const COLUMNS = [
-  { label: '보낸 사람', className: 'w-[26%]' },
-  { label: '내용' },
+  { label: '보낸 사람', className: 'w-[26%] min-w-44' },
+  { label: '내용', className: 'min-w-64' },
   { label: '받은 시각', className: 'w-px whitespace-nowrap' },
   { label: '동작', hidden: true, className: 'w-px' },
 ];

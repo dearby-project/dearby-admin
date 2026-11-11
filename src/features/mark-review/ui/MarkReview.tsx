@@ -34,7 +34,9 @@ export function MarkReview({
     mutationFn: mark,
     onSuccess: async (_, status) => {
       await refresh();
-      toast(`${ACTIONS.find((a) => a.status === status)?.label}로 표시했어요`);
+      toast(
+        `${ACTIONS.find((a) => a.status === status)?.label}으로 표시했어요`,
+      );
       restoreFocus();
     },
     onError: (error) => {
