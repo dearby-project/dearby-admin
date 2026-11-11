@@ -292,14 +292,14 @@ function TrackRow({
           <Icon name={open ? 'chevronDown' : 'chevronRight'} size={16} />
         </Button>
         <RowActions
-            name={`${name} 항목`}
-            first={first}
-            last={last}
-            onUp={() => onMove(-1)}
-            onDown={() => onMove(1)}
-            onRemove={onRemove}
-            removable={!only}
-          />
+          name={`${name} 항목`}
+          first={first}
+          last={last}
+          onUp={() => onMove(-1)}
+          onDown={() => onMove(1)}
+          onRemove={onRemove}
+          removable={!only}
+        />
       </div>
       {!open && summary.length > 0 && (
         <Text variant="caption" tone="muted" className="px-1">
@@ -407,4 +407,3 @@ function OverrideInput({
     </FieldGroup>
   );
 }
-

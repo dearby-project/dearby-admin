@@ -139,9 +139,9 @@ const PLACE_FIELDS: {
 }[] = [
   { key: 'name', label: '장소 이름' },
   { key: 'address', label: '주소' },
-  { key: 'short', label: '짧은 꼴', placeholder: '서울 관악구, 온라인' },
-  { key: 'lat', label: '위도', placeholder: '37.4936' },
-  { key: 'lng', label: '경도', placeholder: '126.9227' },
+  { key: 'short', label: '짧은 꼴', placeholder: '예: 서울 관악구, 온라인' },
+  { key: 'lat', label: '위도', placeholder: '예: 37.4936' },
+  { key: 'lng', label: '경도', placeholder: '예: 126.9227' },
 ];
 
 /** 장소 다섯 칸(모두 선택). 칸이 모두 비면 장소가 없는 것이다 */
