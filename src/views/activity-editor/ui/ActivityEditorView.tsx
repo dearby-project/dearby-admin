@@ -84,7 +84,7 @@ export function ActivityEditorView({
           <li className="flex items-center gap-1">
             <Icon name="chevronRight" size={12} />
             <Link
-              href={`/programs/${programId}`}
+              href={`/programs/${activity?.programId ?? programId}`}
               className="rounded-sm hover:underline"
             >
               {programName ?? '프로그램'}
@@ -101,7 +101,7 @@ export function ActivityEditorView({
       ) : activity ? (
         <ActivityEditorForm
           key={activity.id}
-          programId={programId}
+          programId={activity.programId}
           editing={activity}
           onCreated={onCreated}
         />

@@ -39,6 +39,25 @@ export function Section({
 }
 
 /**
+ * 더하기 · 빼기 뒤 초점 옮기기: 다시 그린 다음 그 줄(data-row)의 첫 컨트롤로, 줄이 없으면 fallback id로.
+ * 빼면 버튼이 사라져 초점이 문서로 떨어지고, 더하면 새 줄이 어디 생겼는지 화면 읽기가 모르기 때문이다
+ */
+export function focusRow(key: string | null, fallback: string) {
+  requestAnimationFrame(() => {
+    const row =
+      key &&
+      document.querySelector<HTMLElement>(
+        `[data-row="${key}"] :is(input, textarea, button)`,
+      );
+    (row || document.getElementById(fallback))?.focus();
+  });
+}
+
+/** 화면 읽기에만 붙는 칸 이름 앞말(항목 덮어쓰기 칸이 기본값 칸과 같은 이름으로 들리지 않게) */
+const Prefix = ({ text }: { text?: string }) =>
+  text ? <span className="sr-only">{`${text} `}</span> : null;
+
+/**
  * 날짜와 시각 한 칸: 날짜(yyyy-MM-dd, 연도가 보이게 브라우저 날짜 칸)와 시각(디자인 시스템 TimePicker).
  * 날짜를 비우면 시각도 비운다(서버는 날짜 없는 시각을 받지 않는다). 시각은 "시각 지우기"로 모름이 된다
  */
@@ -97,17 +116,21 @@ export function DateTimeInputs({
 /** 기간(시작 · 끝). 한쪽만 알면 한쪽만 넣는다 */
 export function RangeFields({
   label,
+  labelPrefix,
   value,
   onChange,
 }: {
   label: string;
+  labelPrefix?: string;
   value: DraftRange;
   onChange: (value: DraftRange) => void;
 }) {
   const id = useId();
+  const full = labelPrefix ? `${labelPrefix} ${label}` : label;
   return (
     <fieldset className="flex flex-col gap-2">
       <legend id={id} className="mb-2 px-4 text-caption text-muted-foreground">
+        <Prefix text={labelPrefix} />
         {label}
       </legend>
       <div className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-2 px-4">
@@ -115,7 +138,7 @@ export function RangeFields({
           시작
         </Text>
         <DateTimeInputs
-          label={`${label} 시작`}
+          label={`${full} 시작`}
           value={value.from}
           onChange={(from) => onChange({ ...value, from })}
         />
@@ -123,7 +146,7 @@ export function RangeFields({
           끝
         </Text>
         <DateTimeInputs
-          label={`${label} 끝`}
+          label={`${full} 끝`}
           value={value.to}
           onChange={(to) => onChange({ ...value, to })}
         />
@@ -146,9 +169,11 @@ const PLACE_FIELDS: {
 
 /** 장소 다섯 칸(모두 선택). 칸이 모두 비면 장소가 없는 것이다 */
 export function PlaceFields({
+  labelPrefix,
   value,
   onChange,
 }: {
+  labelPrefix?: string;
   value: DraftPlace;
   onChange: (value: DraftPlace) => void;
 }) {
@@ -157,7 +182,10 @@ export function PlaceFields({
     <FieldGroup>
       {PLACE_FIELDS.map(({ key, label, placeholder }) => (
         <Field key={key}>
-          <FieldLabel htmlFor={`${id}-${key}`}>{label}</FieldLabel>
+          <FieldLabel htmlFor={`${id}-${key}`}>
+            <Prefix text={labelPrefix} />
+            {label}
+          </FieldLabel>
           <Input
             id={`${id}-${key}`}
             value={value[key]}
@@ -175,12 +203,14 @@ export function PlaceFields({
 /** 한 줄 글 칸 하나(FieldGroup 안) */
 export function TextField({
   label,
+  labelPrefix,
   value,
   onChange,
   placeholder,
   type,
 }: {
   label: string;
+  labelPrefix?: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -189,7 +219,10 @@ export function TextField({
   const id = useId();
   return (
     <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id}>
+        <Prefix text={labelPrefix} />
+        {label}
+      </FieldLabel>
       <Input
         id={id}
         type={type}
@@ -206,11 +239,13 @@ export function TextField({
 /** 한 줄에 하나인 글 줄 목록 칸(FieldGroup 안) */
 export function LinesField({
   label,
+  labelPrefix,
   value,
   onChange,
   placeholder = '한 줄에 하나 (선택)',
 }: {
   label: string;
+  labelPrefix?: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -218,7 +253,10 @@ export function LinesField({
   const id = useId();
   return (
     <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id}>
+        <Prefix text={labelPrefix} />
+        {label}
+      </FieldLabel>
       <Textarea
         id={id}
         value={value}
@@ -248,7 +286,8 @@ export function RowActions({
   last: boolean;
   onUp: () => void;
   onDown: () => void;
-  onRemove: () => void;
+  /** 누른 빼기 버튼을 받는다(되물을 때 초점을 돌려주려고) */
+  onRemove: (button: HTMLElement) => void;
 }) {
   return (
     <div className="flex shrink-0 gap-1">
@@ -281,7 +320,7 @@ export function RowActions({
         className="text-destructive aria-disabled:opacity-50"
         aria-label={`${name} 빼기`}
         aria-disabled={!removable}
-        onClick={() => removable && onRemove()}
+        onClick={(e) => removable && onRemove(e.currentTarget)}
       >
         빼기
       </Button>

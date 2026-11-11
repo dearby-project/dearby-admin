@@ -29,10 +29,12 @@ export function ConfirmDialog({
   onConfirm,
   pending,
   error,
+  onCloseFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  trigger: ReactNode;
+  /** 없으면 open으로만 연다(다른 버튼이 연 뒤 한 번 더 물을 때) */
+  trigger?: ReactNode;
   title: string;
   message: string;
   action: string;
@@ -40,17 +42,23 @@ export function ConfirmDialog({
   onConfirm: () => void;
   pending?: boolean;
   error?: string | null;
+  /** 닫은 뒤 초점을 옮기는 함수(trigger 없이 연 대화상자). 없으면 연 버튼, 그것도 없으면 화면 제목으로 */
+  onCloseFocus?: () => void;
 }) {
   const change = (next: boolean) => {
     if (next || !pending) onOpenChange(next);
   };
   return (
     <Dialog open={open} onOpenChange={change}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent
         role="alertdialog"
         showClose={false}
-        onCloseAutoFocus={restoreFocus}
+        onCloseAutoFocus={(event) => {
+          if (!onCloseFocus) return restoreFocus();
+          event.preventDefault();
+          onCloseFocus();
+        }}
         className="w-[320px] max-w-[calc(100vw-32px)] gap-2 rounded-[24px] px-6 pb-6 pt-5"
       >
         <DialogTitle>{title}</DialogTitle>

@@ -76,24 +76,26 @@ export function ProgramActivities({
 }) {
   return (
     <section aria-labelledby="activities-title" className="mt-8">
-      <Text
-        id="activities-title"
-        as="h2"
-        variant="control"
-        className="mb-3 flex items-center gap-3"
-      >
-        활동
-        {data && (
-          <Text variant="body" tone="muted" tabular>
-            {total}개
-          </Text>
-        )}
+      <div className="mb-3 flex items-center gap-3">
+        <Text
+          id="activities-title"
+          as="h2"
+          variant="control"
+          className="flex items-center gap-3"
+        >
+          활동
+          {data && (
+            <Text variant="body" tone="muted" tabular>
+              {total}개
+            </Text>
+          )}
+        </Text>
         <Button asChild variant="outline" size="sm" icon="add">
           <Link href={`/programs/${programId}/activities/new`}>
             활동 만들기
           </Link>
         </Button>
-      </Text>
+      </div>
       <LoadingRegion loading={loading}>
         {error ? (
           <LoadError message={error} onRetry={onRetry} />

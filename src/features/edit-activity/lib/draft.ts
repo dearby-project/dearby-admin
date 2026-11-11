@@ -119,14 +119,20 @@ export type Draft = {
   minParticipants: string;
 };
 
+export const JOIN_MODES = [
+  'EXTERNAL',
+  'INSTANT',
+  'APPROVAL',
+] as const satisfies JoinMode[];
+
 export const newKey = () => crypto.randomUUID();
 
 const EMPTY_DATE_TIME: DraftDateTime = { date: '', time: '' };
-export const EMPTY_RANGE: DraftRange = {
+const EMPTY_RANGE: DraftRange = {
   from: EMPTY_DATE_TIME,
   to: EMPTY_DATE_TIME,
 };
-export const EMPTY_PLACE: DraftPlace = {
+const EMPTY_PLACE: DraftPlace = {
   name: '',
   address: '',
   short: '',
@@ -175,6 +181,15 @@ export const newSchedule = (phase: SchedulePhase): DraftSchedule => ({
   to: EMPTY_DATE_TIME,
   options: [],
 });
+
+/** 상태 선택지 하나 더하기: 통과 · 탈락이 없으면 그것부터(이름도 채운다), 다음은 그 밖 */
+export function newOption(options: DraftOption[]): DraftOption {
+  const has = (kind: StatusOptionKind) =>
+    options.some((option) => option.kind === kind);
+  if (!has('PASSED')) return { key: newKey(), kind: 'PASSED', label: '합격' };
+  if (!has('FAILED')) return { key: newKey(), kind: 'FAILED', label: '불합격' };
+  return { key: newKey(), kind: 'OTHER', label: '' };
+}
 
 export const newTrack = (name = ''): DraftTrack => ({
   key: newKey(),
@@ -283,7 +298,10 @@ export function toDraft(activity: Activity): Draft {
         };
       }),
     })),
-    joinMode: activity.joinMode,
+    // 이 화면이 모르는 참여 방식은 바깥 신청으로 그린다(고르는 칸이 빈 채로 그려지지 않게)
+    joinMode: JOIN_MODES.includes(activity.joinMode)
+      ? activity.joinMode
+      : 'EXTERNAL',
     capacity: activity.capacity?.toString() ?? '',
     minParticipants: activity.minParticipants?.toString() ?? '',
   };
@@ -490,4 +508,18 @@ export function resolvedSchedules(draft: Draft, track: DraftTrack) {
 export function move<T>(list: T[], index: number, d: -1 | 1) {
   const [item] = list.splice(index, 1);
   list.splice(index + d, 0, item);
+}
+
+/** 목록에서 index 줄을 뺀 뒤 초점을 둘 줄: 다음 줄, 없으면 앞 줄, 둘 다 없으면 null */
+export const neighborKey = (list: { key: string }[], index: number) =>
+  (list[index + 1] ?? list[index - 1])?.key ?? null;
+
+/**
+ * 끝이 시작보다 앞서는지(서버 규칙): 날짜로 견주고, 같은 날이면 둘 다 시각이 있을 때만 시각으로 견준다.
+ * 한쪽이라도 날짜가 없으면 견주지 않는다
+ */
+export function endsBefore(from: DraftDateTime, to: DraftDateTime) {
+  if (from.date === '' || to.date === '') return false;
+  if (to.date !== from.date) return to.date < from.date;
+  return from.time !== '' && to.time !== '' && to.time < from.time;
 }

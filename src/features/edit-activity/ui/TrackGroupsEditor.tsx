@@ -21,14 +21,15 @@ import {
 import {
   FIELD_LABELS,
   move,
+  neighborKey,
   OVERRIDE_FIELDS,
-  type Draft,
   type DraftGroup,
   type DraftTrack,
   type OverrideField,
 } from '../lib/draft';
 import type { ActivityForm } from '../model/useActivityForm';
 import {
+  focusRow,
   LinesField,
   PlaceFields,
   RangeFields,
@@ -50,18 +51,23 @@ const TRACK_MAX = 20;
  */
 export function TrackGroupsEditor({ form }: { form: ActivityForm }) {
   const { draft, edit } = form;
+  const addId = useId();
   return (
     <Section
       title="구분"
       actions={
         <Button
+          id={addId}
           type="button"
           variant="outline"
           size="sm"
           icon="add"
           aria-disabled={draft.groups.length >= GROUP_MAX}
           className="aria-disabled:opacity-50"
-          onClick={() => draft.groups.length < GROUP_MAX && form.groups.add()}
+          onClick={() =>
+            draft.groups.length < GROUP_MAX &&
+            focusRow(form.groups.add(), addId)
+          }
         >
           묶음
         </Button>
@@ -75,17 +81,18 @@ export function TrackGroupsEditor({ form }: { form: ActivityForm }) {
       ) : (
         <ol className="flex flex-col gap-4">
           {draft.groups.map((group, index) => (
-            <li key={group.key}>
+            <li key={group.key} data-row={group.key}>
               <GroupCard
                 group={group}
-                draft={draft}
-                first={index === 0}
+                index={index}
+                form={form}
                 last={index === draft.groups.length - 1}
                 onChange={(mutate) => edit((d) => mutate(d.groups[index]))}
                 onMove={(dir) => edit((d) => move(d.groups, index, dir))}
-                onRemove={() => edit((d) => void d.groups.splice(index, 1))}
-                onAddTrack={() => form.groups.addTrack(group.key)}
-                onShowSchedules={(key) => form.setView({ kind: 'track', key })}
+                onRemove={() => {
+                  focusRow(neighborKey(draft.groups, index), addId);
+                  edit((d) => void d.groups.splice(index, 1));
+                }}
               />
             </li>
           ))}
@@ -97,32 +104,29 @@ export function TrackGroupsEditor({ form }: { form: ActivityForm }) {
 
 function GroupCard({
   group,
-  draft,
-  first,
+  index,
+  form,
   last,
   onChange,
   onMove,
   onRemove,
-  onAddTrack,
-  onShowSchedules,
 }: {
   group: DraftGroup;
-  draft: Draft;
-  first: boolean;
+  index: number;
+  form: ActivityForm;
   last: boolean;
   onChange: (mutate: (group: DraftGroup) => void) => void;
   onMove: (d: -1 | 1) => void;
   onRemove: () => void;
-  onAddTrack: () => void;
-  onShowSchedules: (trackKey: string) => void;
 }) {
   const id = useId();
-  const name = `${group.name.trim() || '이름 없는'} 묶음`;
+  // 이름이 같거나 비어도 화면 읽기에서 갈리게 순번을 붙인다
+  const name = `${index + 1}번 묶음 ${group.name.trim()}`.trim();
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          aria-label="묶음 이름"
+          aria-label={`${index + 1}번 묶음 이름`}
           value={group.name}
           placeholder="이름 (캠퍼스, 트랙)"
           maxLength={20}
@@ -175,7 +179,7 @@ function GroupCard({
         </Select>
         <RowActions
           name={name}
-          first={first}
+          first={index === 0}
           last={last}
           onUp={() => onMove(-1)}
           onDown={() => onMove(1)}
@@ -183,18 +187,21 @@ function GroupCard({
         />
       </div>
       <ol aria-label={`${name}의 항목`} className="flex flex-col gap-2">
-        {group.tracks.map((track, index) => (
-          <li key={track.key}>
+        {group.tracks.map((track, i) => (
+          <li key={track.key} data-row={track.key}>
             <TrackRow
               track={track}
-              draft={draft}
-              first={index === 0}
-              last={index === group.tracks.length - 1}
+              name={`${name}의 ${i + 1}번 항목`}
+              form={form}
+              first={i === 0}
+              last={i === group.tracks.length - 1}
               only={group.tracks.length === 1}
-              onChange={(mutate) => onChange((g) => mutate(g.tracks[index]))}
-              onMove={(d) => onChange((g) => move(g.tracks, index, d))}
-              onRemove={() => onChange((g) => void g.tracks.splice(index, 1))}
-              onShowSchedules={() => onShowSchedules(track.key)}
+              onChange={(mutate) => onChange((g) => mutate(g.tracks[i]))}
+              onMove={(d) => onChange((g) => move(g.tracks, i, d))}
+              onRemove={() => {
+                focusRow(neighborKey(group.tracks, i), `${id}-add`);
+                onChange((g) => void g.tracks.splice(i, 1));
+              }}
             />
           </li>
         ))}
@@ -208,7 +215,10 @@ function GroupCard({
         aria-label={`${name}에 항목 더하기`}
         aria-disabled={group.tracks.length >= TRACK_MAX}
         className="self-start aria-disabled:opacity-50"
-        onClick={() => group.tracks.length < TRACK_MAX && onAddTrack()}
+        onClick={() =>
+          group.tracks.length < TRACK_MAX &&
+          focusRow(form.groups.addTrack(group.key), `${id}-add`)
+        }
       >
         항목
       </Button>
@@ -219,17 +229,19 @@ function GroupCard({
 /** 항목 한 줄: 이름과 "이 항목만 다르게"(펼치면 칸마다 켜고 값을 넣는다) */
 function TrackRow({
   track,
-  draft,
+  name: label,
+  form,
   first,
   last,
   only,
   onChange,
   onMove,
   onRemove,
-  onShowSchedules,
 }: {
   track: DraftTrack;
-  draft: Draft;
+  /** 화면 읽기의 줄 이름("1번 묶음 캠퍼스의 2번 항목") */
+  name: string;
+  form: ActivityForm;
   first: boolean;
   last: boolean;
   /** 묶음의 마지막 항목은 뺄 수 없다(묶음마다 항목 1개 이상) */
@@ -237,11 +249,10 @@ function TrackRow({
   onChange: (mutate: (track: DraftTrack) => void) => void;
   onMove: (d: -1 | 1) => void;
   onRemove: () => void;
-  onShowSchedules: () => void;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const name = track.name.trim() || '이름 없는 항목';
+  const name = `${label} ${track.name.trim()}`.trim();
   const overridden = OVERRIDE_FIELDS.filter(
     (field) => track.overrides.on[field],
   );
@@ -250,25 +261,11 @@ function TrackRow({
     ...(track.schedules.length > 0 ? [`일정 ${track.schedules.length}개`] : []),
   ];
 
-  /** 칸을 켜면 기본값을 채워 둔다(고칠 곳만 바꾸게) */
-  const toggle = (field: OverrideField, on: boolean) =>
-    onChange((t) => {
-      t.overrides.on[field] = on;
-      if (!on) return;
-      const o = t.overrides;
-      if (field === 'place' && Object.values(o.place).every((v) => v === ''))
-        o.place = { ...draft.place };
-      else if (field === 'period' && !o.period.from.date && !o.period.to.date)
-        o.period = structuredClone(draft.period);
-      else if (field !== 'place' && field !== 'period' && o[field] === '')
-        o[field] = draft[field];
-    });
-
   return (
     <div className="flex flex-col gap-3 rounded-md bg-muted px-3 py-2">
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          aria-label="항목 이름"
+          aria-label={`${label} 이름`}
           value={track.name}
           placeholder="이름 (서울, 피지컬 AI)"
           maxLength={30}
@@ -284,6 +281,7 @@ function TrackRow({
           type="button"
           variant="outline"
           size="sm"
+          aria-label={`${name}만 다르게`}
           aria-expanded={open}
           aria-controls={`${id}-overrides`}
           onClick={() => setOpen(!open)}
@@ -292,7 +290,7 @@ function TrackRow({
           <Icon name={open ? 'chevronDown' : 'chevronRight'} size={16} />
         </Button>
         <RowActions
-          name={`${name} 항목`}
+          name={name}
           first={first}
           last={last}
           onUp={() => onMove(-1)}
@@ -313,13 +311,17 @@ function TrackRow({
               <label className="flex items-center gap-2 text-body">
                 <Switch
                   checked={track.overrides.on[field]}
-                  onCheckedChange={(checked) => toggle(field, checked)}
+                  onCheckedChange={(checked) =>
+                    form.groups.toggleOverride(track.key, field, checked)
+                  }
+                  aria-label={`${name} ${FIELD_LABELS[field]} 다르게`}
                 />
                 {FIELD_LABELS[field]}
               </label>
               {track.overrides.on[field] && (
                 <OverrideInput
                   track={track}
+                  name={name}
                   field={field}
                   onChange={onChange}
                 />
@@ -334,7 +336,7 @@ function TrackRow({
               type="button"
               variant="outline"
               size="sm"
-              onClick={onShowSchedules}
+              onClick={() => form.setView({ kind: 'track', key: track.key })}
             >
               이 항목의 일정 고치기
             </Button>
@@ -347,10 +349,13 @@ function TrackRow({
 
 function OverrideInput({
   track,
+  name,
   field,
   onChange,
 }: {
   track: DraftTrack;
+  /** 칸 이름 앞에 화면 읽기로만 붙는 항목 이름 */
+  name: string;
   field: OverrideField;
   onChange: (mutate: (track: DraftTrack) => void) => void;
 }) {
@@ -358,6 +363,7 @@ function OverrideInput({
   if (field === 'place')
     return (
       <PlaceFields
+        labelPrefix={name}
         value={o.place}
         onChange={(place) =>
           onChange((t) => {
@@ -370,6 +376,7 @@ function OverrideInput({
     return (
       <RangeFields
         label={FIELD_LABELS.period}
+        labelPrefix={name}
         value={o.period}
         onChange={(period) =>
           onChange((t) => {
@@ -383,6 +390,7 @@ function OverrideInput({
       <FieldGroup>
         <TextField
           label={FIELD_LABELS.fee}
+          labelPrefix={name}
           value={o.fee}
           onChange={(fee) =>
             onChange((t) => {
@@ -396,6 +404,7 @@ function OverrideInput({
     <FieldGroup>
       <LinesField
         label={FIELD_LABELS[field]}
+        labelPrefix={name}
         value={o[field]}
         onChange={(value) =>
           onChange((t) => {

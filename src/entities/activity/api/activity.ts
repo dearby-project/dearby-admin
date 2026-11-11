@@ -9,11 +9,11 @@ import type { Activity, ActivityInput, ActivityPage } from '../model/types';
 // 서버 활동 API(docs/api/activity.md). 조회는 공개이고 쓰기 · 닫기는 ADMIN(또는 권한이 있는 사람)이다
 
 /** 활동 쿼리 키의 뿌리 */
-export const ACTIVITIES_KEY = ['activities'] as const;
+const ACTIVITIES_KEY = ['activities'] as const;
 /** 프로그램별 관리 목록(프로그램 id · 쪽이 뒤에 붙는다) */
-export const PROGRAM_ACTIVITIES_KEY = ['activities', 'program'] as const;
+const PROGRAM_ACTIVITIES_KEY = ['activities', 'program'] as const;
 /** 활동 하나 */
-export const ACTIVITY_DETAIL_KEY = ['activities', 'detail'] as const;
+const ACTIVITY_DETAIL_KEY = ['activities', 'detail'] as const;
 
 /** 프로그램에 딸린 활동 한 쪽(최근에 만든 순, page는 0부터) */
 export function useProgramActivities(
