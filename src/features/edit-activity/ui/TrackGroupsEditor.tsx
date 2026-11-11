@@ -30,6 +30,7 @@ import {
 import type { ActivityForm } from '../model/useActivityForm';
 import {
   focusRow,
+  focusSoon,
   LinesField,
   PlaceFields,
   RangeFields,
@@ -283,7 +284,7 @@ function TrackRow({
           size="sm"
           aria-label={`${name}만 다르게`}
           aria-expanded={open}
-          aria-controls={`${id}-overrides`}
+          aria-controls={open ? `${id}-overrides` : undefined}
           onClick={() => setOpen(!open)}
         >
           이 항목만 다르게
@@ -336,7 +337,12 @@ function TrackRow({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => form.setView({ kind: 'track', key: track.key })}
+              aria-label={`${name}의 일정 고치기`}
+              onClick={() => {
+                form.setView({ kind: 'track', key: track.key });
+                // 일정 편집기는 이 절보다 위라 눌러도 바뀐 것이 안 보이므로 고른 보기로 초점을 옮긴다
+                focusSoon('[aria-label="일정 보기"] [aria-checked="true"]');
+              }}
             >
               이 항목의 일정 고치기
             </Button>

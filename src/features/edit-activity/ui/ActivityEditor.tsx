@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react';
+import { useEffect, useRef, type FormEvent } from 'react';
 import { Button, FieldGroup, Segmented, Text } from '@dearby/design-system';
 import { activityErrorMessage, JOIN_MODE_LABELS } from '@/entities/activity';
 import { FIELD_LABELS, JOIN_MODES } from '../lib/draft';
@@ -19,14 +19,22 @@ import { TrackGroupsEditor } from './TrackGroupsEditor';
  */
 export function ActivityEditor({ form }: { form: ActivityForm }) {
   const { draft, edit, save } = form;
+  // 잠그면 누른 칸(글 칸에서 Enter)이 막혀 초점이 문서로 떨어지므로, 풀린 뒤 그 칸으로 돌려준다
+  const focused = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (save.isPending || document.activeElement !== document.body) return;
+    if (focused.current?.isConnected) focused.current.focus();
+  }, [save.isPending]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    focused.current = document.activeElement as HTMLElement | null;
     form.submit();
   };
   const app = draft.joinMode !== 'EXTERNAL';
+  const unknownJoinMode = !JOIN_MODES.some((mode) => mode === draft.joinMode);
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} className="flex flex-col gap-5">
       <fieldset
         disabled={save.isPending}
         className="flex min-w-0 flex-col gap-5"
@@ -37,6 +45,7 @@ export function ActivityEditor({ form }: { form: ActivityForm }) {
               label="이름"
               value={draft.name}
               placeholder="SSAFY 17기"
+              maxLength={100}
               onChange={(name) =>
                 edit((d) => {
                   d.name = name;
@@ -150,6 +159,11 @@ export function ActivityEditor({ form }: { form: ActivityForm }) {
               })
             }
           />
+          {unknownJoinMode && (
+            <Text variant="caption" tone="muted" className="px-1">
+              {`이 화면이 모르는 참여 방식(${draft.joinMode})이에요. 고르지 않으면 그대로 저장해요`}
+            </Text>
+          )}
           {app && (
             <FieldGroup>
               <TextField
@@ -211,33 +225,33 @@ export function ActivityEditor({ form }: { form: ActivityForm }) {
             </ul>
           </section>
         )}
-
-        <div className="sticky bottom-0 -mx-6 flex flex-col gap-2 border-t border-border bg-background px-6 py-3 md:-mx-10 md:px-10">
-          {form.problems.length > 0 && (
-            <Text variant="caption" tone="muted">
-              {form.problems.join(' · ')}
-            </Text>
-          )}
-          {save.isError && (
-            <Text variant="caption" tone="destructive" role="alert">
-              {activityErrorMessage(
-                save.error,
-                form.editing
-                  ? '고치지 못했어요. 다시 시도해 주세요'
-                  : '만들지 못했어요. 다시 시도해 주세요',
-              )}
-            </Text>
-          )}
-          <Button
-            type="submit"
-            size="lg"
-            className="self-end"
-            disabled={!form.valid || save.isPending}
-          >
-            {form.editing ? '저장하기' : '만들기'}
-          </Button>
-        </div>
       </fieldset>
+      <div className="sticky bottom-0 -mx-6 flex flex-col gap-2 border-t border-border bg-background px-6 py-3 md:-mx-10 md:px-10">
+        {form.problems.length > 0 && (
+          <Text variant="caption" tone="muted">
+            {form.problems.join(' · ')}
+          </Text>
+        )}
+        {save.isError && (
+          <Text variant="caption" tone="destructive" role="alert">
+            {activityErrorMessage(
+              save.error,
+              form.editing
+                ? '고치지 못했어요. 다시 시도해 주세요'
+                : '만들지 못했어요. 다시 시도해 주세요',
+            )}
+          </Text>
+        )}
+        {/* 막아도 초점이 남게 aria-disabled(누르면 form.submit이 걸러 낸다) */}
+        <Button
+          type="submit"
+          size="lg"
+          className="self-end aria-disabled:opacity-50"
+          aria-disabled={!form.valid || save.isPending}
+        >
+          {form.editing ? '저장하기' : '만들기'}
+        </Button>
+      </div>
     </form>
   );
 }

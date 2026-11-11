@@ -343,6 +343,7 @@ function ScheduleRow({
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-body">
           <Switch
+            aria-label={`${name} 날짜 미정`}
             checked={schedule.undated}
             onCheckedChange={(checked) =>
               update((s) => {

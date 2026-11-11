@@ -298,10 +298,8 @@ export function toDraft(activity: Activity): Draft {
         };
       }),
     })),
-    // 이 화면이 모르는 참여 방식은 바깥 신청으로 그린다(고르는 칸이 빈 채로 그려지지 않게)
-    joinMode: JOIN_MODES.includes(activity.joinMode)
-      ? activity.joinMode
-      : 'EXTERNAL',
+    // 이 화면이 모르는 참여 방식도 받은 값 그대로 둔다(고치기는 전체 바꾸기라 바꾸면 서버 값을 덮어쓴다)
+    joinMode: activity.joinMode,
     capacity: activity.capacity?.toString() ?? '',
     minParticipants: activity.minParticipants?.toString() ?? '',
   };
@@ -377,7 +375,7 @@ function overrideValue(overrides: DraftOverrides, field: OverrideField) {
   }
 }
 
-/** 초안을 서버 본문으로. 앱 참여가 아니면 정원 · 최소 인원은 보내지 않는다(서버 400) */
+/** 초안을 서버 본문으로. 바깥 신청이면 정원 · 최소 인원은 보내지 않는다(서버 400) */
 export function toInput(draft: Draft, programId: string): ActivityInput {
   const app = draft.joinMode !== 'EXTERNAL';
   const baseIndex = new Map(

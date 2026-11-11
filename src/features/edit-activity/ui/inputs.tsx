@@ -53,6 +53,15 @@ export function focusRow(key: string | null, fallback: string) {
   });
 }
 
+/** 다시 그린 다음 selector에 맞는 요소로 초점을 옮기고 보이게 한다 */
+export function focusSoon(selector: string) {
+  requestAnimationFrame(() => {
+    const target = document.querySelector<HTMLElement>(selector);
+    target?.focus();
+    target?.scrollIntoView({ block: 'center' });
+  });
+}
+
 /** 화면 읽기에만 붙는 칸 이름 앞말(항목 덮어쓰기 칸이 기본값 칸과 같은 이름으로 들리지 않게) */
 const Prefix = ({ text }: { text?: string }) =>
   text ? <span className="sr-only">{`${text} `}</span> : null;
@@ -208,6 +217,7 @@ export function TextField({
   onChange,
   placeholder,
   type,
+  maxLength,
 }: {
   label: string;
   labelPrefix?: string;
@@ -215,6 +225,7 @@ export function TextField({
   onChange: (value: string) => void;
   placeholder?: string;
   type?: 'url';
+  maxLength?: number;
 }) {
   const id = useId();
   return (
@@ -228,6 +239,7 @@ export function TextField({
         type={type}
         inputMode={type}
         value={value}
+        maxLength={maxLength}
         placeholder={placeholder}
         autoComplete="off"
         onChange={(e) => onChange(e.target.value)}

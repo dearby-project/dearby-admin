@@ -101,7 +101,7 @@ export function ActivityEditorView({
       ) : activity ? (
         <ActivityEditorForm
           key={activity.id}
-          programId={activity.programId}
+          programId={programId}
           editing={activity}
           onCreated={onCreated}
         />

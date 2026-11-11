@@ -36,9 +36,11 @@ const INT = /^\d+$/;
 /** 일정 하나의 상태 선택지 한도(서버와 같다) */
 export const OPTION_MAX = 10;
 
-/** 같은 이름(앞뒤 공백 무시)이 둘 이상인지. 빈 이름은 따로 막으니 세지 않는다 */
+/** 같은 이름이 둘 이상인지(서버처럼 앞뒤 공백 · 대소문자 무시, NFC). 빈 이름은 따로 막으니 세지 않는다 */
 const hasDuplicate = (names: string[]) => {
-  const filled = names.map((name) => name.trim()).filter(Boolean);
+  const filled = names
+    .map((name) => name.trim().normalize('NFC').toLowerCase())
+    .filter(Boolean);
   return new Set(filled).size !== filled.length;
 };
 
@@ -65,10 +67,15 @@ function problemsOf(draft: Draft) {
       (p) =>
         (p.lat.trim() === '') !== (p.lng.trim() === '') ||
         (p.lat.trim() !== '' &&
-          (!COORD.test(p.lat.trim()) || !COORD.test(p.lng.trim()))),
+          (!COORD.test(p.lat.trim()) ||
+            !COORD.test(p.lng.trim()) ||
+            Math.abs(Number(p.lat)) > 90 ||
+            Math.abs(Number(p.lng)) > 180)),
     )
   )
-    problems.push('좌표는 위도 · 경도를 함께 숫자로 넣어 주세요');
+    problems.push(
+      '좌표는 위도(-90~90) · 경도(-180~180)를 함께 숫자로 넣어 주세요',
+    );
   const schedules: DraftSchedule[] = [
     ...draft.schedules,
     ...tracks.flatMap((t) => t.schedules),
