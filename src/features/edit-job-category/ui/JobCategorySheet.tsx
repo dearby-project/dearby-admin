@@ -9,6 +9,7 @@ import {
   FieldGroup,
   FieldLabel,
   Input,
+  Textarea,
   Select,
   SelectContent,
   SelectItem,
@@ -18,9 +19,13 @@ import {
   toast,
 } from '@dearby/design-system';
 import {
+  ALIAS_MAX_COUNT,
+  ALIAS_MAX_LENGTH,
+  aliasesProblem,
   createJobCategory,
   JOB_CATEGORY_TREE_KEY,
   nextPosition,
+  parseAliases,
   selfAndDescendants,
   updateJobCategory,
   type JobCategoryInput,
@@ -85,6 +90,9 @@ function JobCategoryForm({
   const queryClient = useQueryClient();
   const [ko, setKo] = useState(editing?.node.names.ko ?? '');
   const [en, setEn] = useState(editing?.node.names.en ?? '');
+  const [aliases, setAliases] = useState(
+    editing?.node.aliases.join('\n') ?? '',
+  );
   const [parent, setParent] = useState(initialParentId ?? ROOT);
   const [position, setPosition] = useState(
     String(editing?.node.position ?? nextPosition(rows, initialParentId)),
@@ -100,7 +108,10 @@ function JobCategoryForm({
   const blocked = editing ? selfAndDescendants(editing.node) : new Set();
   const parents = rows.filter((row) => !blocked.has(row.node.id));
   const order = Number(position);
+  const aliasList = parseAliases(aliases);
+  const aliasError = aliasesProblem(aliasList);
   const valid =
+    aliasError === null &&
     ko.trim() !== '' &&
     position !== '' &&
     Number.isInteger(order) &&
@@ -129,6 +140,7 @@ function JobCategoryForm({
       parentId: parent === ROOT ? null : parent,
       name: { ko: ko.trim(), en: en.trim() || null },
       position: order,
+      aliases: aliasList,
     });
   };
 
@@ -199,6 +211,27 @@ function JobCategoryForm({
       </FieldGroup>
       <FieldDescription id={`${id}-position-help`} className="-mt-2 px-4">
         형제 가운데 작은 수가 앞이에요. 같으면 한국어 이름 순이에요
+      </FieldDescription>
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor={`${id}-aliases`}>별칭</FieldLabel>
+          <Textarea
+            id={`${id}-aliases`}
+            value={aliases}
+            onChange={(e) => setAliases(e.target.value)}
+            rows={4}
+            placeholder="한 줄에 하나 (선택)"
+            aria-describedby={`${id}-aliases-help`}
+            aria-invalid={aliasError !== null}
+          />
+        </Field>
+      </FieldGroup>
+      <FieldDescription
+        id={`${id}-aliases-help`}
+        className={aliasError ? '-mt-2 px-4 text-destructive' : '-mt-2 px-4'}
+      >
+        {aliasError ??
+          `직무를 찾을 때 쓰는 다른 이름이에요. 하나에 ${ALIAS_MAX_LENGTH}자, ${ALIAS_MAX_COUNT}개까지예요`}
       </FieldDescription>
       {save.isError && (
         <Text variant="caption" tone="destructive" role="alert">

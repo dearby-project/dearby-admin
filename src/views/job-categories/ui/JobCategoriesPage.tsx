@@ -29,6 +29,7 @@ import {
 const COLUMNS = [
   { label: '이름' },
   { label: '영어 이름' },
+  { label: '별칭' },
   { label: '순서', className: 'w-20' },
   { label: '동작', hidden: true, className: 'w-px' },
 ];
@@ -95,7 +96,7 @@ function JobCategoryTableRow({
   row: JobCategoryRow;
   rows: JobCategoryRow[];
 }) {
-  const { names, position } = row.node;
+  const { names, position, aliases } = row.node;
   const parentPath = row.path.slice(0, -1).join(' › ');
   return (
     <DataRow>
@@ -110,6 +111,9 @@ function JobCategoryTableRow({
       </DataCell>
       <DataCell className="text-muted-foreground">
         {names.en ? <span lang="en">{names.en}</span> : '없음'}
+      </DataCell>
+      <DataCell className="break-words text-muted-foreground">
+        {aliases.length > 0 ? aliases.join(', ') : '없음'}
       </DataCell>
       <DataCell className="tabular-nums">{position}</DataCell>
       <DataCell>
