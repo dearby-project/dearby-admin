@@ -34,8 +34,8 @@ const NAV: readonly NavItem[] = [
   { label: '활동', icon: 'calendar' },
   { label: '직무 분류', icon: 'hash', href: '/job-categories' },
   { label: '승인', icon: 'checkmark' },
-  { label: '신고', icon: 'info' },
-  { label: '문의', icon: 'mail' },
+  { label: '신고', icon: 'info', href: '/reports' },
+  { label: '문의', icon: 'mail', href: '/inquiries' },
   { label: '필터 구성', icon: 'filter' },
 ];
 

@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import {
+  Badge,
   Button,
   Empty,
   EmptyHeader,
   EmptyTitle,
   Icon,
   Input,
+  Segmented,
   Skeleton,
   Text,
 } from '@dearby/design-system';
@@ -14,6 +16,7 @@ import {
   ProgramLogo,
   VISIBILITY_LABELS,
   type Program,
+  type ProgramHostFilter,
   type ProgramPage,
 } from '@/entities/program';
 import { ProgramSheet } from '@/features/edit-program';
@@ -28,10 +31,13 @@ import {
   Pager,
 } from '@/shared/ui';
 
+const HOSTS = ['ALL', 'ORGANIZATION', 'USER'] as const;
+const HOST_LABELS = { ALL: '전체', ORGANIZATION: '조직', USER: '사용자' };
+
 const COLUMNS = [
   { label: '이름' },
   { label: '종류', className: 'whitespace-nowrap' },
-  { label: '공개 범위', className: 'whitespace-nowrap' },
+  { label: '상태', className: 'whitespace-nowrap' },
   { label: '활동', className: 'whitespace-nowrap' },
   { label: '동작', hidden: true, className: 'w-px' },
 ];
@@ -46,9 +52,11 @@ export function ProgramsView({
   page,
   pages,
   onPage,
-  filter,
-  onFilter,
-  items,
+  search,
+  onSearch,
+  searching,
+  host,
+  onHost,
   onCreated,
 }: {
   data: ProgramPage | undefined;
@@ -59,9 +67,12 @@ export function ProgramsView({
   page: number;
   pages: number;
   onPage: (page: number) => void;
-  filter: string;
-  onFilter: (value: string) => void;
-  items: Program[];
+  search: string;
+  onSearch: (value: string) => void;
+  /** 검색 중인지(빈 목록의 글이 달라진다) */
+  searching: boolean;
+  host: ProgramHostFilter;
+  onHost: (host: ProgramHostFilter) => void;
   onCreated: (program: Program) => void;
 }) {
   return (
@@ -87,37 +98,48 @@ export function ProgramsView({
           </>
         }
       />
-      <div className="mb-4 max-w-sm">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <Input
           type="search"
-          value={filter}
-          onChange={(e) => onFilter(e.target.value)}
-          placeholder="이 쪽에서 이름 찾기"
-          aria-label="이 쪽에서 이름 찾기"
+          value={search}
+          onChange={(e) => onSearch(e.target.value)}
+          placeholder="이름 찾기"
+          aria-label="프로그램 이름 찾기"
+          maxLength={100}
           autoComplete="off"
-          className="h-11 rounded-md bg-muted px-4"
+          className="h-11 max-w-sm rounded-md bg-muted px-4"
+        />
+        <Segmented
+          label="여는 쪽"
+          items={HOSTS}
+          value={host ?? 'ALL'}
+          labels={HOST_LABELS}
+          onChange={(value) => onHost(value === 'ALL' ? null : value)}
+          className="w-64"
         />
       </div>
       <LoadingRegion loading={loading}>
-        {!data && !error ? (
+        {error ? (
+          <LoadError message={error} onRetry={onRetry} />
+        ) : !data ? (
           <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
             {Array.from({ length: 6 }, (_, i) => (
               <Skeleton key={i} className="h-6 w-full" />
             ))}
           </div>
-        ) : error ? (
-          <LoadError message={error} onRetry={onRetry} />
-        ) : items.length === 0 ? (
+        ) : data.items.length === 0 ? (
           <Empty>
             <EmptyHeader>
               <EmptyTitle>
-                {filter.trim() ? '이 쪽에는 없어요' : '아직 프로그램이 없어요'}
+                {searching || host
+                  ? '찾는 프로그램이 없어요'
+                  : '아직 프로그램이 없어요'}
               </EmptyTitle>
             </EmptyHeader>
           </Empty>
         ) : (
           <DataTable caption="프로그램" columns={COLUMNS}>
-            {items.map((program) => (
+            {data.items.map((program) => (
               <ProgramRow key={program.id} program={program} />
             ))}
           </DataTable>
@@ -157,7 +179,12 @@ function ProgramRow({ program }: { program: Program }) {
         {kindLabel(program.kind)}
       </DataCell>
       <DataCell className="whitespace-nowrap">
-        {VISIBILITY_LABELS[program.visibility] ?? program.visibility}
+        <span className="flex flex-wrap gap-1.5">
+          <Badge variant="outline">
+            {VISIBILITY_LABELS[program.visibility] ?? program.visibility}
+          </Badge>
+          {program.hiddenAt && <Badge variant="destructive">숨김</Badge>}
+        </span>
       </DataCell>
       <DataCell className="whitespace-nowrap tabular-nums">
         모집 중 {counts.open} · 예정 {counts.upcoming} · 지난 {counts.closed}

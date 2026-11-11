@@ -11,27 +11,25 @@ import {
   Skeleton,
   Text,
 } from '@dearby/design-system';
-import type { OrganizationSummary } from '@/entities/organization';
+import {
+  chainLabel,
+  OrganizationName,
+  type OrganizationPage,
+  type OrganizationSummary,
+} from '@/entities/organization';
 import { LoadError } from '@/shared/ui';
-
-// 이름에 넣은 글자가 들어 있으면(대소문자 무시) 남긴다. cmdk 기본 거르기(흩어진 글자 맞춤)는 엉뚱한 조직까지 남긴다
-const containsName = (_value: string, search: string, keywords?: string[]) =>
-  keywords?.some((name) =>
-    name.toLowerCase().includes(search.trim().toLowerCase()),
-  )
-    ? 1
-    : 0;
 
 /**
  * 상위 조직 고르기: 버튼이 지금 고른 조직(없으면 "없음")을 보이고, 누르면 이름으로 찾는 목록이 펼쳐진다.
- * 후보는 확인된 조직이다. 자기 자신은 뺀다(하위 조직은 알 수 없어 서버가 400으로 막고 그 안내를 보인다)
+ * 후보는 확인된 조직을 서버에서 이름으로 찾는다(입력을 잠깐 멈추면 검색, 비우면 이름 순 앞쪽). 자기 자신은 뺀다(하위 조직은 알 수 없어 서버가 400으로 막고 그 안내를 보인다)
  */
 export function ParentPicker({
   id,
   labelId,
   selected,
-  items,
-  truncated,
+  search,
+  onSearch,
+  results,
   pending,
   error,
   excludeId,
@@ -42,8 +40,10 @@ export function ParentPicker({
   /** 칸 이름 글자(label)의 id: 버튼 이름에 고른 값을 함께 읽히려고 쓴다 */
   labelId: string;
   selected: OrganizationSummary | null;
-  items: OrganizationSummary[] | undefined;
-  truncated: boolean;
+  /** 입력한 검색어와 그 변경 */
+  search: string;
+  onSearch: (value: string) => void;
+  results: OrganizationPage | undefined;
   pending: boolean;
   error: string | null;
   excludeId?: string;
@@ -69,7 +69,9 @@ export function ParentPicker({
         onClick={() => setOpen((value) => !value)}
       >
         <span className="min-w-0 truncate">
-          {selected?.name ?? '없음 (최상위 조직)'}
+          {selected
+            ? chainLabel(selected.ancestorNames, selected.name)
+            : '없음 (최상위 조직)'}
         </span>
         <Icon name={open ? 'chevronDown' : 'chevronRight'} size={16} />
       </Button>
@@ -80,7 +82,7 @@ export function ParentPicker({
           <LoadError message={error} onRetry={onRetry} />
         ) : (
           <Command
-            filter={containsName}
+            shouldFilter={false}
             className="max-h-72"
             onKeyDown={(event) => {
               // Esc는 목록만 접는다(시트 전체가 닫혀 입력을 잃지 않게)
@@ -93,15 +95,16 @@ export function ParentPicker({
               autoFocus
               placeholder="상위 조직 이름"
               aria-label="상위 조직 찾기"
+              value={search}
+              onValueChange={onSearch}
+              maxLength={100}
             />
             <CommandList>
-              <CommandEmpty>찾는 조직이 없어요</CommandEmpty>
+              {!pending && results?.items.length === 0 && (
+                <CommandEmpty>찾는 조직이 없어요</CommandEmpty>
+              )}
               <CommandGroup>
-                <CommandItem
-                  value="none"
-                  keywords={['없음 최상위']}
-                  onSelect={() => choose(null)}
-                >
+                <CommandItem value="none" onSelect={() => choose(null)}>
                   <span className="min-w-0 flex-1 truncate">
                     없음 (최상위 조직)
                   </span>
@@ -112,17 +115,19 @@ export function ParentPicker({
                     </>
                   )}
                 </CommandItem>
-                {items
-                  ?.filter((item) => item.id !== excludeId)
+                {results?.items
+                  .filter((item) => item.id !== excludeId)
                   .map((item) => (
                     <CommandItem
                       key={item.id}
                       value={item.id}
-                      keywords={[item.name]}
                       onSelect={() => choose(item)}
                     >
-                      <span className="min-w-0 flex-1 truncate">
-                        {item.name}
+                      <span className="min-w-0 flex-1">
+                        <OrganizationName
+                          name={item.name}
+                          ancestorNames={item.ancestorNames}
+                        />
                       </span>
                       {selected?.id === item.id && (
                         <>
@@ -136,9 +141,10 @@ export function ParentPicker({
             </CommandList>
           </Command>
         ))}
-      {truncated && (
+      {open && results && results.totalCount > results.items.length && (
         <Text variant="caption" tone="muted" className="px-4">
-          조직이 많아 앞의 1000개까지만 불러왔어요
+          {results.totalCount}개 가운데 {results.items.length}개를 보여요.
+          이름을 더 입력하면 좁혀져요
         </Text>
       )}
     </div>

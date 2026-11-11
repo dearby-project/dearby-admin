@@ -9,13 +9,12 @@ import {
   Icon,
   Text,
 } from '@dearby/design-system';
-import type { OrganizationSearchItem } from '@/entities/organization';
+import {
+  OrganizationName,
+  type OrganizationSummary,
+} from '@/entities/organization';
 import { LoadError } from '@/shared/ui';
 import type { PickedOrganization } from '../model/useProgramForm';
-
-/** "서울대학교 › 공과대학"처럼 상위 이름을 앞에 붙인 이름 */
-const fullName = (item: OrganizationSearchItem) =>
-  [...(item.ancestorNames ?? []), item.name].join(' › ');
 
 /**
  * 여는 조직 고르기: 버튼이 지금 고른 조직(없으면 "조직을 골라 주세요")을 보이고, 누르면 서버 이름 검색 목록이 펼쳐진다.
@@ -44,7 +43,7 @@ export function OrganizationPicker({
   onOpenChange: (open: boolean) => void;
   query: string;
   onQuery: (query: string) => void;
-  items: OrganizationSearchItem[];
+  items: OrganizationSummary[];
   pending: boolean;
   searched: boolean;
   error: string | null;
@@ -109,8 +108,11 @@ export function OrganizationPicker({
                     document.getElementById(id)?.focus();
                   }}
                 >
-                  <span className="min-w-0 flex-1 truncate">
-                    {fullName(item)}
+                  <span className="min-w-0 flex-1">
+                    <OrganizationName
+                      name={item.name}
+                      ancestorNames={item.ancestorNames}
+                    />
                   </span>
                   {selected?.id === item.id && (
                     <>

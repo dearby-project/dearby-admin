@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import {
   Badge,
@@ -10,7 +11,14 @@ import {
   Text,
 } from '@dearby/design-system';
 import {
+  DESIGNATION_LABELS,
+  ESTABLISHMENT_LABELS,
+  IDENTIFIER_LABELS,
+  KIND_LABELS,
   OrganizationLogo,
+  OrganizationName,
+  SCHOOL_KIND_LABELS,
+  SCHOOL_UNIT_LABELS,
   type Organization,
   type OrganizationPage,
 } from '@/entities/organization';
@@ -156,7 +164,7 @@ export function OrganizationDetailView({
         </ol>
       </nav>
       <div className="mb-6 flex items-center gap-4">
-        <OrganizationLogo logoUrl={organization.logoUrl} size="lg" />
+        <OrganizationLogo {...organization} size="lg" />
         <Badge variant={verified ? 'mint' : 'outline'}>
           {verified ? '확인됨' : '미확인'}
         </Badge>
@@ -200,6 +208,7 @@ export function OrganizationDetailView({
             ),
           },
           { label: '첫 글자', value: organization.initial },
+          ...detailItems(organization),
         ]}
       />
       {verified && (
@@ -245,10 +254,11 @@ export function OrganizationDetailView({
                         href={`/organizations/${child.id}`}
                         className="flex items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <OrganizationLogo logoUrl={child.logoUrl} />
-                        <span className="min-w-0 break-words">
-                          {child.name}
-                        </span>
+                        <OrganizationLogo {...child} />
+                        <OrganizationName
+                          name={child.name}
+                          ancestorNames={[]}
+                        />
                         <Icon
                           name="chevronRight"
                           size={16}
@@ -266,4 +276,63 @@ export function OrganizationDetailView({
       )}
     </>
   );
+}
+
+/** 값이 있는 칸만 보인다(종류 · 학교 세부 · 홈페이지 · 주소 · 좌표 · 식별 번호 · 연도별 표시) */
+function detailItems(organization: Organization) {
+  const { kind, school, homepageDomain, address, coordinates } = organization;
+  const items: { label: string; value: ReactNode }[] = [];
+  if (kind) items.push({ label: '종류', value: KIND_LABELS[kind] });
+  if (school) {
+    const parts = [
+      school.unit && SCHOOL_UNIT_LABELS[school.unit],
+      school.kind && SCHOOL_KIND_LABELS[school.kind],
+      school.establishment && ESTABLISHMENT_LABELS[school.establishment],
+      school.hasMedicalSchool && '의학 계열 있음',
+    ].filter(Boolean);
+    if (parts.length > 0)
+      items.push({ label: '학교 세부', value: parts.join(' · ') });
+  }
+  if (homepageDomain)
+    items.push({
+      label: '홈페이지',
+      value: <span className="font-mono">{homepageDomain}</span>,
+    });
+  if (address?.road) items.push({ label: '도로명 주소', value: address.road });
+  if (address?.lot) items.push({ label: '지번 주소', value: address.lot });
+  if (coordinates)
+    items.push({
+      label: '좌표',
+      value: (
+        <span className="font-mono">
+          {coordinates.latitude}, {coordinates.longitude}
+        </span>
+      ),
+    });
+  for (const { source, value } of organization.identifiers)
+    items.push({
+      label: IDENTIFIER_LABELS[source],
+      value: <span className="font-mono">{value}</span>,
+    });
+  for (const {
+    kind: designation,
+    year,
+    sourceUrl,
+  } of organization.designations)
+    items.push({
+      label: `${year}년 기준`,
+      value: sourceUrl ? (
+        <a
+          href={sourceUrl}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="hover:underline"
+        >
+          {DESIGNATION_LABELS[designation]}
+        </a>
+      ) : (
+        DESIGNATION_LABELS[designation]
+      ),
+    });
+  return items;
 }

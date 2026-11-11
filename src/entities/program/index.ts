@@ -7,6 +7,7 @@ export {
   usePrograms,
   useRefreshPrograms,
   useTags,
+  type ProgramHostFilter,
 } from './api/program';
 export {
   IMAGE_MAX_BYTES,
