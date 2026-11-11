@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Button,
   Command,
@@ -46,6 +46,8 @@ export function TagPicker({
   onChange: (tags: Tag[]) => void;
 }) {
   const [open, setOpen] = useState(false);
+  // 고른 뒤에도 초점을 찾기 칸에 둔다: 목록 줄을 누르면 초점이 시트로 빠져 Esc가 시트 전체를 닫는다
+  const input = useRef<HTMLInputElement>(null);
   const chosen = new Set(selected.map((tag) => tag.id));
   return (
     <div className="flex flex-col gap-2">
@@ -97,11 +99,12 @@ export function TagPicker({
             className="max-h-72"
             onKeyDown={(event) => {
               if (event.key !== 'Escape') return;
-              event.stopPropagation();
               setOpen(false);
+              document.getElementById(id)?.focus();
             }}
           >
             <CommandInput
+              ref={input}
               autoFocus
               placeholder="태그 이름"
               aria-label="태그 찾기"
@@ -119,7 +122,9 @@ export function TagPicker({
                       onSelect={() => {
                         const next = [...selected, tag];
                         onChange(next);
-                        if (next.length >= max) setOpen(false);
+                        if (next.length < max) return input.current?.focus();
+                        setOpen(false);
+                        document.getElementById(id)?.focus();
                       }}
                     >
                       {tag.name}

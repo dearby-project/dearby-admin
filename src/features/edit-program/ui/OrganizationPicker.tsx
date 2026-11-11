@@ -74,10 +74,10 @@ export function OrganizationPicker({
           shouldFilter={false}
           className="max-h-72"
           onKeyDown={(event) => {
-            // Esc는 목록만 접는다(시트 전체가 닫혀 입력을 잃지 않게)
+            // Esc는 목록만 접는다(시트는 EditSheet가 찾기 목록의 Esc를 걸러 닫히지 않는다)
             if (event.key !== 'Escape') return;
-            event.stopPropagation();
             onOpenChange(false);
+            document.getElementById(id)?.focus();
           }}
         >
           <CommandInput
@@ -106,6 +106,7 @@ export function OrganizationPicker({
                   onSelect={() => {
                     onSelect({ id: item.id, name: item.name });
                     onOpenChange(false);
+                    document.getElementById(id)?.focus();
                   }}
                 >
                   <span className="min-w-0 flex-1 truncate">
