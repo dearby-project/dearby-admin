@@ -1,0 +1,493 @@
+import type {
+  Activity,
+  ActivityInput,
+  DateRange,
+  DateTime,
+  JoinMode,
+  Place,
+  Schedule,
+  SchedulePhase,
+  StatusOptionKind,
+  TrackGroupLabel,
+  TrackIcon,
+} from '@/entities/activity';
+
+// 활동 편집 폼의 초안과 서버 본문 사이의 변환, 충돌 경고 셈(서버 활동 API "구분" · "충돌 경고").
+// 폼은 입력 그대로(빈 글자 · 한 줄에 하나)를 들고, 저장할 때만 서버 모양으로 바꾼다.
+// 일정 · 선택지 · 묶음 · 항목은 화면용 key를 따로 두고 서버 id는 그대로 들고 다닌다(고치기에서 id를 빼면 새 행이 된다)
+
+/** 날짜(yyyy-MM-dd)와 시각(HH:mm). 빈 글자는 모름 */
+export type DraftDateTime = { date: string; time: string };
+export type DraftRange = { from: DraftDateTime; to: DraftDateTime };
+export type DraftPlace = {
+  name: string;
+  address: string;
+  short: string;
+  lat: string;
+  lng: string;
+};
+
+export type DraftOption = {
+  key: string;
+  id?: string;
+  kind: StatusOptionKind;
+  label: string;
+};
+
+export type DraftSchedule = {
+  key: string;
+  id?: string;
+  phase: SchedulePhase;
+  title: string;
+  /** 날짜가 정해지지 않은 일정(글자 날짜) */
+  undated: boolean;
+  dateLabel: string;
+  from: DraftDateTime;
+  to: DraftDateTime;
+  options: DraftOption[];
+};
+
+/** 항목 일정: replaces는 대신하는 기본 일정의 key(null이면 기본 일정에 더하는 일정) */
+export type DraftTrackSchedule = DraftSchedule & { replaces: string | null };
+
+/** 항목이 덮어쓸 수 있는 칸(일정은 따로) */
+export const OVERRIDE_FIELDS = [
+  'place',
+  'eligibility',
+  'preferredEligibility',
+  'fee',
+  'benefits',
+  'period',
+] as const;
+export type OverrideField = (typeof OVERRIDE_FIELDS)[number];
+
+export const FIELD_LABELS: Record<OverrideField | 'schedules', string> = {
+  place: '장소',
+  eligibility: '필수 자격',
+  preferredEligibility: '우대 자격',
+  fee: '참여비',
+  benefits: '혜택',
+  period: '활동 기간',
+  schedules: '일정',
+};
+
+export type DraftOverrides = {
+  /** 켠 칸만 덮어쓴다. 켜도 값이 비면 서버는 덮어쓰지 않는 것으로 저장한다 */
+  on: Record<OverrideField, boolean>;
+  place: DraftPlace;
+  eligibility: string;
+  preferredEligibility: string;
+  fee: string;
+  benefits: string;
+  period: DraftRange;
+};
+
+export type DraftTrack = {
+  key: string;
+  id?: string;
+  name: string;
+  overrides: DraftOverrides;
+  schedules: DraftTrackSchedule[];
+};
+
+export type DraftGroup = {
+  key: string;
+  id?: string;
+  label: TrackGroupLabel;
+  name: string;
+  icon: TrackIcon | null;
+  tracks: DraftTrack[];
+};
+
+export type Draft = {
+  name: string;
+  recruitment: DraftRange;
+  period: DraftRange;
+  place: DraftPlace;
+  applyUrl: string;
+  officialUrl: string;
+  /** 한 줄에 하나 */
+  eligibility: string;
+  preferredEligibility: string;
+  fee: string;
+  /** 한 줄에 하나 */
+  benefits: string;
+  schedules: DraftSchedule[];
+  groups: DraftGroup[];
+  joinMode: JoinMode;
+  capacity: string;
+  minParticipants: string;
+};
+
+export const newKey = () => crypto.randomUUID();
+
+const EMPTY_DATE_TIME: DraftDateTime = { date: '', time: '' };
+export const EMPTY_RANGE: DraftRange = {
+  from: EMPTY_DATE_TIME,
+  to: EMPTY_DATE_TIME,
+};
+export const EMPTY_PLACE: DraftPlace = {
+  name: '',
+  address: '',
+  short: '',
+  lat: '',
+  lng: '',
+};
+
+const fromDateTime = (value: DateTime | null): DraftDateTime => ({
+  date: value?.date ?? '',
+  time: value?.time ?? '',
+});
+const fromRange = (range: DateRange | null): DraftRange => ({
+  from: fromDateTime(range?.from ?? null),
+  to: fromDateTime(range?.to ?? null),
+});
+const fromPlace = (place: Place | null): DraftPlace => ({
+  name: place?.name ?? '',
+  address: place?.address ?? '',
+  short: place?.short ?? '',
+  lat: place?.lat?.toString() ?? '',
+  lng: place?.lng?.toString() ?? '',
+});
+const fromLines = (lines: string[] | null) => (lines ?? []).join('\n');
+const fromSchedule = (schedule: Schedule): DraftSchedule => ({
+  key: schedule.id ?? newKey(),
+  id: schedule.id,
+  phase: schedule.phase,
+  title: schedule.title,
+  undated: schedule.from === null,
+  dateLabel: schedule.dateLabel ?? '',
+  from: fromDateTime(schedule.from),
+  to: fromDateTime(schedule.to),
+  options: schedule.statusOptions.map((option) => ({
+    key: option.id ?? newKey(),
+    ...option,
+  })),
+});
+
+export const newSchedule = (phase: SchedulePhase): DraftSchedule => ({
+  key: newKey(),
+  phase,
+  title: '',
+  undated: false,
+  dateLabel: '',
+  from: EMPTY_DATE_TIME,
+  to: EMPTY_DATE_TIME,
+  options: [],
+});
+
+export const newTrack = (name = ''): DraftTrack => ({
+  key: newKey(),
+  name,
+  overrides: {
+    on: {
+      place: false,
+      eligibility: false,
+      preferredEligibility: false,
+      fee: false,
+      benefits: false,
+      period: false,
+    },
+    place: EMPTY_PLACE,
+    eligibility: '',
+    preferredEligibility: '',
+    fee: '',
+    benefits: '',
+    period: EMPTY_RANGE,
+  },
+  schedules: [],
+});
+
+export const newGroup = (): DraftGroup => ({
+  key: newKey(),
+  label: 'TRACK',
+  name: '',
+  icon: null,
+  tracks: [newTrack()],
+});
+
+/** 새 활동의 빈 초안 */
+export const emptyDraft = (): Draft => ({
+  name: '',
+  recruitment: EMPTY_RANGE,
+  period: EMPTY_RANGE,
+  place: EMPTY_PLACE,
+  applyUrl: '',
+  officialUrl: '',
+  eligibility: '',
+  preferredEligibility: '',
+  fee: '',
+  benefits: '',
+  schedules: [],
+  groups: [],
+  joinMode: 'EXTERNAL',
+  capacity: '',
+  minParticipants: '',
+});
+
+/** 받은 활동을 초안으로. 항목 일정의 대신하는 기본 일정은 replacesScheduleId(없으면 자리)로 찾는다 */
+export function toDraft(activity: Activity): Draft {
+  const schedules = activity.schedules.map(fromSchedule);
+  return {
+    name: activity.name,
+    recruitment: fromRange(activity.recruitment),
+    period: fromRange(activity.period),
+    place: fromPlace(activity.place),
+    applyUrl: activity.applyUrl ?? '',
+    officialUrl: activity.officialUrl ?? '',
+    eligibility: fromLines(activity.eligibility),
+    preferredEligibility: fromLines(activity.preferredEligibility),
+    fee: activity.fee ?? '',
+    benefits: fromLines(activity.benefits),
+    schedules,
+    groups: activity.trackGroups.map((group) => ({
+      key: group.id ?? newKey(),
+      id: group.id,
+      label: group.label,
+      name: group.name,
+      icon: group.icon,
+      tracks: group.tracks.map((track) => {
+        const o = track.overrides;
+        return {
+          key: track.id ?? newKey(),
+          id: track.id,
+          name: track.name,
+          overrides: {
+            on: {
+              place: o.place !== null,
+              eligibility: o.eligibility !== null,
+              preferredEligibility: o.preferredEligibility !== null,
+              fee: o.fee !== null,
+              benefits: o.benefits !== null,
+              period: o.period !== null,
+            },
+            place: fromPlace(o.place),
+            eligibility: fromLines(o.eligibility),
+            preferredEligibility: fromLines(o.preferredEligibility),
+            fee: o.fee ?? '',
+            benefits: fromLines(o.benefits),
+            period: fromRange(o.period),
+          },
+          schedules: o.schedules.map((schedule) => {
+            const base =
+              schedules.find(
+                (item) =>
+                  schedule.replacesScheduleId &&
+                  item.id === schedule.replacesScheduleId,
+              ) ??
+              (schedule.replaces !== null
+                ? schedules[schedule.replaces]
+                : undefined);
+            return { ...fromSchedule(schedule), replaces: base?.key ?? null };
+          }),
+        };
+      }),
+    })),
+    joinMode: activity.joinMode,
+    capacity: activity.capacity?.toString() ?? '',
+    minParticipants: activity.minParticipants?.toString() ?? '',
+  };
+}
+
+/** 한 줄에 하나인 입력을 목록으로: 앞뒤 공백을 지우고 빈 줄은 버린다 */
+export const parseLines = (text: string) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+
+const text = (value: string) => (value.trim() === '' ? null : value.trim());
+
+const toDateTime = (value: DraftDateTime): DateTime | null =>
+  value.date === '' ? null : { date: value.date, time: value.time || null };
+
+const toRange = (range: DraftRange): DateRange => ({
+  from: toDateTime(range.from),
+  to: toDateTime(range.to),
+});
+
+const number = (value: string) =>
+  value.trim() === '' ? null : Number(value.trim());
+
+function toPlace(place: DraftPlace): Place | null {
+  const value = {
+    name: text(place.name),
+    address: text(place.address),
+    short: text(place.short),
+    lat: number(place.lat),
+    lng: number(place.lng),
+  };
+  return Object.values(value).every((v) => v === null) ? null : value;
+}
+
+function toSchedule(schedule: DraftSchedule): Schedule {
+  return {
+    ...(schedule.id && { id: schedule.id }),
+    phase: schedule.phase,
+    title: schedule.title.trim(),
+    from: schedule.undated ? null : toDateTime(schedule.from),
+    to: schedule.undated ? null : toDateTime(schedule.to),
+    dateLabel: schedule.undated ? text(schedule.dateLabel) : null,
+    // 선택지는 선발 과정의 일정에만 달 수 있다(활동 일정에 보내면 400)
+    statusOptions:
+      schedule.phase === 'SELECTION'
+        ? schedule.options.map((option) => ({
+            ...(option.id && { id: option.id }),
+            kind: option.kind,
+            label: option.label.trim(),
+          }))
+        : [],
+  };
+}
+
+/** 덮어쓰기 칸 하나의 값(켜지 않았거나 비었으면 null: 서버도 빈 값은 덮어쓰지 않는 것으로 저장한다) */
+function overrideValue(overrides: DraftOverrides, field: OverrideField) {
+  if (!overrides.on[field]) return null;
+  switch (field) {
+    case 'place':
+      return toPlace(overrides.place);
+    case 'fee':
+      return text(overrides.fee);
+    case 'period': {
+      const range = toRange(overrides.period);
+      return range.from === null && range.to === null ? null : range;
+    }
+    default: {
+      const lines = parseLines(overrides[field]);
+      return lines.length === 0 ? null : lines;
+    }
+  }
+}
+
+/** 초안을 서버 본문으로. 앱 참여가 아니면 정원 · 최소 인원은 보내지 않는다(서버 400) */
+export function toInput(draft: Draft, programId: string): ActivityInput {
+  const app = draft.joinMode !== 'EXTERNAL';
+  const baseIndex = new Map(
+    draft.schedules.map((schedule, index) => [schedule.key, index]),
+  );
+  return {
+    programId,
+    name: draft.name.trim(),
+    recruitment: toRange(draft.recruitment),
+    period: toRange(draft.period),
+    place: toPlace(draft.place),
+    applyUrl: text(draft.applyUrl),
+    officialUrl: text(draft.officialUrl),
+    eligibility: parseLines(draft.eligibility),
+    preferredEligibility: parseLines(draft.preferredEligibility),
+    fee: text(draft.fee),
+    benefits: parseLines(draft.benefits),
+    schedules: draft.schedules.map(toSchedule),
+    trackGroups: draft.groups.map((group) => ({
+      ...(group.id && { id: group.id }),
+      label: group.label,
+      name: group.name.trim(),
+      icon: group.icon,
+      tracks: group.tracks.map((track) => ({
+        ...(track.id && { id: track.id }),
+        name: track.name.trim(),
+        overrides: {
+          place: overrideValue(track.overrides, 'place') as Place | null,
+          eligibility: overrideValue(track.overrides, 'eligibility') as
+            string[] | null,
+          preferredEligibility: overrideValue(
+            track.overrides,
+            'preferredEligibility',
+          ) as string[] | null,
+          fee: overrideValue(track.overrides, 'fee') as string | null,
+          benefits: overrideValue(track.overrides, 'benefits') as
+            string[] | null,
+          period: overrideValue(track.overrides, 'period') as DateRange | null,
+          // 대신하는 기본 일정은 본문 schedules의 자리로 보낸다(기본 일정을 빼거나 옮기면 자리도 함께 바뀐다)
+          schedules: track.schedules.map((schedule) => ({
+            ...toSchedule(schedule),
+            replaces:
+              schedule.replaces === null
+                ? null
+                : (baseIndex.get(schedule.replaces) ?? null),
+          })),
+        },
+      })),
+    })),
+    joinMode: draft.joinMode,
+    capacity: app ? number(draft.capacity) : null,
+    minParticipants: app ? number(draft.minParticipants) : null,
+  };
+}
+
+/** 충돌 경고 하나: 같은 칸(또는 같은 기본 일정)을 덮어쓰는 묶음들. 묶음 순서상 마지막 묶음이 이긴다 */
+export type Conflict = {
+  key: string;
+  field: OverrideField | 'schedules';
+  /** field가 schedules일 때 대신당하는 기본 일정의 제목 */
+  scheduleTitle?: string;
+  groups: { name: string; tracks: string[] }[];
+};
+
+/**
+ * 저장 전 충돌 경고(서버 trackConflicts와 같은 규칙): 서로 다른 묶음의 항목이 같은 칸을 덮어쓰거나 같은 기본 일정을 대신하는 곳.
+ * 같은 묶음 안의 항목끼리, 더하는 일정끼리는 충돌이 아니다. 비어 있어 덮어쓰지 않는 칸은 세지 않는다
+ */
+export function conflicts(draft: Draft): Conflict[] {
+  const result: Conflict[] = [];
+  const collect = (hit: (track: DraftTrack) => boolean): Conflict['groups'] =>
+    draft.groups
+      .map((group) => ({
+        name: group.name.trim() || '이름 없는 묶음',
+        tracks: group.tracks
+          .filter(hit)
+          .map((track) => track.name.trim() || '이름 없는 항목'),
+      }))
+      .filter((group) => group.tracks.length > 0);
+
+  for (const field of OVERRIDE_FIELDS) {
+    const groups = collect(
+      (track) => overrideValue(track.overrides, field) !== null,
+    );
+    if (groups.length > 1) result.push({ key: field, field, groups });
+  }
+  for (const base of draft.schedules) {
+    const groups = collect((track) =>
+      track.schedules.some((schedule) => schedule.replaces === base.key),
+    );
+    if (groups.length > 1)
+      result.push({
+        key: `schedule-${base.key}`,
+        field: 'schedules',
+        scheduleTitle: base.title.trim() || '제목 없는 일정',
+        groups,
+      });
+  }
+  return result;
+}
+
+/**
+ * 한 항목을 골랐을 때 보이는 일정(서버 활동 API "해석 규칙"을 항목 하나로): 기본 일정마다 그 항목이 대신하면
+ * 대신하는 일정들을, 아니면 기본 일정을 내고, 더하는 일정은 끝에 붙인다. 보기 전환의 미리 보기에 쓴다
+ */
+export function resolvedSchedules(draft: Draft, track: DraftTrack) {
+  const out: (DraftSchedule & { fromTrack: boolean })[] = [];
+  for (const base of draft.schedules) {
+    const replacing = track.schedules.filter(
+      (schedule) => schedule.replaces === base.key,
+    );
+    if (replacing.length === 0) out.push({ ...base, fromTrack: false });
+    else out.push(...replacing.map((item) => ({ ...item, fromTrack: true })));
+  }
+  out.push(
+    ...track.schedules
+      .filter(
+        (schedule) =>
+          schedule.replaces === null ||
+          !draft.schedules.some((base) => base.key === schedule.replaces),
+      )
+      .map((item) => ({ ...item, fromTrack: true })),
+  );
+  return out;
+}
+
+/** 목록의 i번째를 d만큼 옮긴다(제자리에서) */
+export function move<T>(list: T[], index: number, d: -1 | 1) {
+  const [item] = list.splice(index, 1);
+  list.splice(index + d, 0, item);
+}
