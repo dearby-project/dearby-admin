@@ -39,11 +39,14 @@ export function ProgramDetailView({
   error,
   onRetry,
   onGone,
+  children,
 }: {
   program: Program | undefined;
   error: string | null;
   onRetry: () => void;
   onGone: () => void;
+  /** 항목 아래에 그릴 것(딸린 활동) */
+  children?: ReactNode;
 }) {
   if (!program)
     return (
@@ -232,6 +235,7 @@ export function ProgramDetailView({
           { label: '얻어 가는 것', value: lines(program.takeaways) },
         ]}
       />
+      {children}
     </>
   );
 }

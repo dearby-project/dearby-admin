@@ -1,0 +1,119 @@
+import Link from 'next/link';
+import { Badge, Button, Icon, Skeleton } from '@dearby/design-system';
+import {
+  labelOf,
+  RECRUITMENT_STATUS_LABELS,
+  type Activity,
+} from '@/entities/activity';
+import { ActivityEditorForm } from '@/features/edit-activity';
+import { CloseActivity, DeleteActivity } from '@/features/manage-activity';
+import { LoadError, PageHeader } from '@/shared/ui';
+
+/** 활동 편집 화면 그리기: 경로 · 머리(닫기 · 지우기) · 편집기. 고치기는 활동을 받은 뒤에 편집기를 그린다 */
+export function ActivityEditorView({
+  programId,
+  programName,
+  activity,
+  creating,
+  error,
+  onRetry,
+  onCreated,
+  onGone,
+}: {
+  programId: string;
+  programName: string | undefined;
+  activity: Activity | undefined;
+  creating: boolean;
+  error: string | null;
+  onRetry: () => void;
+  onCreated: (activity: Activity) => void;
+  onGone: () => void;
+}) {
+  const title = creating ? '활동 만들기' : (activity?.name ?? '활동');
+  return (
+    <>
+      <PageHeader
+        title={title}
+        actions={
+          activity && (
+            <>
+              <Badge
+                variant={
+                  activity.recruitmentStatus === 'OPEN' ? 'mint' : 'outline'
+                }
+              >
+                {activity.closedAt
+                  ? '닫음'
+                  : labelOf(
+                      RECRUITMENT_STATUS_LABELS,
+                      activity.recruitmentStatus,
+                    )}
+              </Badge>
+              <CloseActivity
+                activity={activity}
+                trigger={
+                  <Button type="button" variant="outline">
+                    {activity.closedAt ? '모집 다시 열기' : '모집 닫기'}
+                  </Button>
+                }
+              />
+              <DeleteActivity
+                activity={activity}
+                onGone={onGone}
+                trigger={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="text-destructive"
+                  >
+                    지우기
+                  </Button>
+                }
+              />
+            </>
+          )
+        }
+      />
+      <nav aria-label="경로" className="-mt-3 mb-5">
+        <ol className="flex flex-wrap items-center gap-1 text-caption text-muted-foreground">
+          <li>
+            <Link href="/programs" className="rounded-sm hover:underline">
+              프로그램
+            </Link>
+          </li>
+          <li className="flex items-center gap-1">
+            <Icon name="chevronRight" size={12} />
+            <Link
+              href={`/programs/${activity?.programId ?? programId}`}
+              className="rounded-sm hover:underline"
+            >
+              {programName ?? '프로그램'}
+            </Link>
+          </li>
+          <li className="flex items-center gap-1" aria-current="page">
+            <Icon name="chevronRight" size={12} />
+            {title}
+          </li>
+        </ol>
+      </nav>
+      {creating ? (
+        <ActivityEditorForm programId={programId} onCreated={onCreated} />
+      ) : activity ? (
+        <ActivityEditorForm
+          key={activity.id}
+          programId={programId}
+          editing={activity}
+          onCreated={onCreated}
+        />
+      ) : error ? (
+        <LoadError message={error} onRetry={onRetry} />
+      ) : (
+        <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="h-6 w-full" />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
