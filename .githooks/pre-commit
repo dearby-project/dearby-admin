@@ -1,0 +1,7 @@
+#!/bin/sh
+# 커밋 전에 전체 포맷 확인과 lint, 타입 검사를 돌리고, 하나라도 실패하면 커밋을 막는다. 포맷이 틀리면 npm run format으로 고친다.
+# 훅 경로는 npm install의 prepare가 git config core.hooksPath .githooks로 잡는다.
+set -e
+npm run format:check
+npm run lint
+npm run typecheck

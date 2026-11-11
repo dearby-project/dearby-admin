@@ -1,0 +1,30 @@
+name: CI
+
+# PR과 main 푸시에서 포맷 확인 · lint · 타입 검사 · 빌드를 돌린다
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# 같은 브랜치에서 새로 돌면 앞의 실행을 취소한다
+concurrency:
+  group: ci-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # 이 맥에 등록된 이 레포 전용 러너. npm 캐시(~/.npm)가 실행 사이에 남아 setup-node 캐시는 쓰지 않는다
+    runs-on: [self-hosted, macOS, ARM64, dearby-admin]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
