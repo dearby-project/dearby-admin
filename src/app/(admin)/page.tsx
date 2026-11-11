@@ -1,3 +1,6 @@
+import { redirect } from 'next/navigation';
+
+// 첫 화면은 아직 따로 없어 직무 분류로 보낸다
 export default function Home() {
-  return <main className="p-8">Dearby 운영</main>;
+  redirect('/job-categories');
 }

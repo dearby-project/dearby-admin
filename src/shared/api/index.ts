@@ -22,7 +22,7 @@ type ApiPath = `/v1/${string}` | `/api/${string}`;
 
 /**
  * 브라우저에서 API를 부른다. /v1 요청은 next.config.ts의 rewrites가 API_ORIGIN으로 넘기니
- * 브라우저가 보기에는 같은 주소라 CORS가 없다. /api는 이 웹의 라우트 핸들러(로그인 쿠키를 다루는 BFF)다.
+ * 브라우저가 보기에는 같은 주소라 CORS가 없다. /api는 이 앱의 라우트 핸들러(로그인 쿠키를 다루는 BFF)다.
  * 서버 컴포넌트에서는 상대 주소를 쓸 수 없어 이 함수를 쓰지 않는다.
  */
 export async function apiFetch<T>(
@@ -53,6 +53,13 @@ export function apiPost<T>(path: ApiPath, body?: unknown): Promise<T> {
   });
 }
 
-/** 화면에 보일 오류 문장: 서버가 준 안내(detail)가 있으면 그것, 없으면(연결 실패 등) fallback */
-export const errorMessage = (error: unknown, fallback: string) =>
-  (error instanceof ApiError && error.detail) || fallback;
+/**
+ * 화면에 보일 오류 문장: 서버가 준 안내(detail)가 있으면 그것, 없으면(연결 실패 등) fallback.
+ * 403은 운영자 역할이 토큰에 없는 것이다(역할을 받은 뒤 새로 고치지 않았거나 역할이 빠졌다)
+ */
+export function errorMessage(error: unknown, fallback: string) {
+  if (!(error instanceof ApiError)) return fallback;
+  if (error.status === 403)
+    return '운영자 권한을 확인하지 못했어요. 새로 고친 뒤 다시 시도해 주세요';
+  return error.detail || fallback;
+}

@@ -65,3 +65,28 @@ npm run dev                   # http://localhost:3001
 - 이 판정은 화면 편의입니다. 화면 코드(자바스크립트)는 누구나 받을 수 있고, `/v1/*` rewrites는 웹처럼 서버 API를 그대로 넘깁니다. 운영자만 볼 데이터와 쓰기는 서버가 ADMIN으로 막습니다(401 · 403). 판정 뒤 화면이 받은 403은 "운영자 권한을 확인하지 못했어요"로 알립니다.
 - 역할은 1분이 지난 뒤 창으로 돌아올 때 다시 읽어, 그 사이 ADMIN이 빠졌으면 화면을 닫습니다. 로그인한 사용자가 바뀌면(로그아웃 · 다른 계정) 불러온 데이터를 모두 버립니다.
 - 운영자 지정은 서버 DB에서 합니다(서버 조직 API "공통": `insert into user_roles (user_id, role) values ('<사용자 id>', 'ADMIN');`). `USER` 역할도 있어야 합니다(`GET /v1/users/me`가 USER로 막혀 있다). access token의 역할은 발급할 때 넣으므로 지정한 뒤 어드민을 새로 고쳐야(refresh) 쓰기가 됩니다.
+
+## 구조(FSD)
+
+```
+src/
+  app/        Next 경로만(레이아웃 · 페이지 · 공급자 · 로그인 BFF). 운영자 화면은 (admin) 묶음 아래
+  views/      화면(FSD의 pages 계층, Next의 pages와 겹치지 않게 views)
+  widgets/    admin-shell: 왼쪽 메뉴와 내용 칸
+  features/   auth: 로그인 버튼 · 디스코드 콜백 · 운영자 판정(AdminGate) · 로그아웃
+  entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me)
+  shared/     api: fetch 감싼 함수 · 오류 문장, lib: PKCE · GIS · 화면 모드,
+              ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 불러오기
+```
+
+- 계층은 아래로만 참조합니다: shared < entities < features < widgets < views < app. 위 계층을 `@/`로 부르면 ESLint가 막습니다(웹과 같은 `eslint.config.mjs`).
+- 조각마다 `index.ts`로 바깥에 쓸 것만 내보냅니다.
+- 부품 · 토큰 · 글꼴 · 다크 모드는 디자인 시스템 것을 그대로 씁니다. 디자인 시스템에 없는 것만 `shared/ui`에 최소로 둡니다: 목록 표(`DataTable`, 표 부품이 없다), 상세(`DetailList`), 화면 머리(`PageHeader`). 편집 시트(`EditSheet`)와 확인 대화상자(`ConfirmDialog`)는 디자인 시스템 `Dialog` · `SheetHeader`를 조립한 것이고 웹의 넓은 화면 시트 · 확인 대화상자와 같은 모양입니다.
+- 화면 모드는 시스템 설정만 따릅니다(`shared/lib`의 `ThemeScript` · `ThemeSync`가 문서 루트에 `.dk`를 붙이고 뗀다). 웹의 화면 모드 고르기는 두지 않았습니다.
+
+### 화면 틀
+
+- 넓은 화면 중심입니다(`widgets/admin-shell`). 왼쪽 메뉴(220, 화면 높이에 붙어 있음) · 오른쪽 내용(최대 1200). 768보다 좁으면 메뉴가 위로 올라가 가로로 넘깁니다. 맨 앞에 키보드용 "본문으로 건너뛰기"가 있습니다.
+- 메뉴: 조직 · 프로그램 · 활동 · 직무 분류 · 승인 · 신고 · 문의 · 필터 구성. 화면이 있는 직무 분류(`/job-categories`)와 조직(`/organizations/unverified`, 미확인 조직)만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
+- 화면마다 맨 위에 `PageHeader`(h1과 화면 액션)를 둡니다. 시트 · 대화상자는 연 버튼(Radix Trigger)으로 초점을 돌리고, 그 버튼이 사라졌으면(지움 · 합침) 화면 제목으로 옮깁니다(`restoreFocus`).
+- 첫 화면(`/`)은 아직 따로 없어 직무 분류로 보냅니다.
