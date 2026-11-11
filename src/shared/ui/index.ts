@@ -6,3 +6,5 @@ export { LoadError } from './load-error';
 export { LoadingRegion } from './loading-region';
 export { PageHeader } from './page-header';
 export { Pager } from './pager';
+export { restoreFocus } from './restore-focus';
+export { StatusFilterGroup } from './status-filter';
