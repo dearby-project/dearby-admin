@@ -2,12 +2,9 @@ import { useEffect, useState } from 'react';
 import { usePrograms } from '@/entities/program';
 import { errorMessage } from '@/shared/api';
 
-/** 서버 이름 검색 q 상한(프로그램 API "q") */
-const SEARCH_MAX = 100;
-
 /**
  * 프로그램 거르기의 고르기 흐름: 펼침, 검색어(치는 동안 0.25초 기다렸다 서버 이름 검색).
- * 펼쳤을 때만 받고, 검색어가 비어도 이름 순 첫 20개를 보여 바로 고를 수 있게 한다(숨긴 · 링크 전용 포함)
+ * 검색어는 입력 칸이 100자(서버 q 상한)로 막는다. 펼쳤을 때만 받고, 검색어가 비어도 이름 순 첫 20개를 보여 바로 고를 수 있게 한다(숨긴 · 링크 전용 포함)
  */
 export function useProgramFilter() {
   const [open, setOpen] = useState(false);
@@ -17,11 +14,10 @@ export function useProgramFilter() {
     const timer = setTimeout(() => setDebounced(query.trim()), 250);
     return () => clearTimeout(timer);
   }, [query]);
-  const tooLong = query.trim().length > SEARCH_MAX;
   const search = usePrograms({
     page: 0,
     size: 20,
-    q: debounced.length > SEARCH_MAX ? '' : debounced,
+    q: debounced,
     host: null,
     enabled: open,
   });
@@ -35,11 +31,9 @@ export function useProgramFilter() {
     setQuery,
     items: search.data?.items ?? [],
     pending: search.isFetching,
-    error: tooLong
-      ? `${SEARCH_MAX}자까지 찾을 수 있어요`
-      : search.isError
-        ? errorMessage(search.error, '프로그램을 찾지 못했어요')
-        : null,
+    error: search.isError
+      ? errorMessage(search.error, '프로그램을 찾지 못했어요')
+      : null,
     retry: () => void search.refetch(),
   };
 }

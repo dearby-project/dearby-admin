@@ -14,7 +14,7 @@ export function ActivitiesPage() {
       loading={list.isPending || list.isPlaceholderData}
       error={
         model.programGone
-          ? '거르던 프로그램이 지워졌어요'
+          ? '거르던 프로그램이 지워졌어요. 거르기를 풀어 주세요'
           : list.isError
             ? errorMessage(list.error, '활동을 불러오지 못했어요')
             : null

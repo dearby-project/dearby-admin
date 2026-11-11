@@ -1,9 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  ACTIVITY_SEARCH_MAX,
-  useActivities,
-  type RecruitmentStatus,
-} from '@/entities/activity';
+import { useActivities, type RecruitmentStatus } from '@/entities/activity';
 import type { ProgramHostFilter } from '@/entities/program';
 import { ApiError } from '@/shared/api';
 import { useProgramFilter } from './useProgramFilter';
@@ -26,7 +22,7 @@ export function useActivitiesPage() {
   const [program, setProgram] = useState<PickedProgram | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => {
-      setQuery(search.trim().slice(0, ACTIVITY_SEARCH_MAX));
+      setQuery(search.trim());
       setPage(0);
     }, 250);
     return () => clearTimeout(timer);
@@ -70,7 +66,7 @@ export function useActivitiesPage() {
       if (next) setHost(null);
       setPage(0);
     },
-    /** 고른 프로그램이 그새 지워졌다(서버 404). 화면은 거르기 풀기를 함께 보인다 */
+    /** 고른 프로그램이 그새 지워졌다(서버 404). 다시 받아도 같으니 화면은 거르기 풀기만 보인다 */
     programGone:
       !!program && list.error instanceof ApiError && list.error.status === 404,
     picker: useProgramFilter(),

@@ -32,17 +32,26 @@ import {
   Pager,
 } from '@/shared/ui';
 import type { ComponentProps } from 'react';
-import { ProgramFilter } from './ProgramFilter';
+import { PROGRAM_FILTER_ID, ProgramFilter } from './ProgramFilter';
 
 const STATUSES = ['ALL', 'OPEN', 'UPCOMING', 'CLOSED'] as const;
 const STATUS_LABELS = { ALL: '전체', ...RECRUITMENT_STATUS_LABELS };
 const HOSTS = ['ALL', 'ORGANIZATION', 'USER'] as const;
 const HOST_LABELS = { ALL: '전체', ORGANIZATION: '조직', USER: '사용자' };
 
+const COLUMNS = [
+  { label: '이름' },
+  { label: '모집 기간', className: 'whitespace-nowrap' },
+  { label: '모집', className: 'whitespace-nowrap' },
+  { label: '참여 방식', className: 'whitespace-nowrap' },
+  { label: '정원', className: 'whitespace-nowrap' },
+  { label: '동작', hidden: true, className: 'w-px' },
+];
+
 /** 정원 칸: 바깥 신청은 받지 않으니 "없음", 앱 참여에 정원이 없으면 "제한 없음" */
 function capacityText({ joinMode, capacity }: ActivitySummary) {
   if (joinMode === 'EXTERNAL') return '없음';
-  return capacity == null ? '제한 없음' : `${capacity}명`;
+  return capacity === null ? '제한 없음' : `${capacity}명`;
 }
 
 /** 활동 목록 그리기(상태 없음): 값과 동작은 모두 props로 받는다 */
@@ -81,23 +90,9 @@ export function ActivitiesView({
   host: ProgramHostFilter;
   onHost: (host: ProgramHostFilter) => void;
   programFilter: ComponentProps<typeof ProgramFilter>;
-  /** 고른 프로그램이 지워져 불러오지 못할 때 거르기를 푸는 길(없으면 undefined) */
+  /** 고른 프로그램이 지워져 불러오지 못할 때 거르기를 푸는 길(주면 다시 시도 대신 이것만 보인다) */
   onClearProgram?: () => void;
 }) {
-  // 서버가 참여 방식 · 정원 · 닫은 시각을 싣기 전(dearby-server#195)에는 그 열과 닫기를 그리지 않는다
-  const joining = items?.some((item) => item.joinMode !== undefined) ?? false;
-  const columns = [
-    { label: '이름' },
-    { label: '모집 기간', className: 'whitespace-nowrap' },
-    { label: '모집', className: 'whitespace-nowrap' },
-    ...(joining
-      ? [
-          { label: '참여 방식', className: 'whitespace-nowrap' },
-          { label: '정원', className: 'whitespace-nowrap' },
-        ]
-      : []),
-    { label: '동작', hidden: true, className: 'w-px' },
-  ];
   return (
     <>
       <PageHeader
@@ -145,15 +140,26 @@ export function ActivitiesView({
         )}
       </div>
       <LoadingRegion loading={loading}>
-        {error ? (
-          <div className="flex flex-col items-start">
-            <LoadError message={error} onRetry={onRetry} />
-            {onClearProgram && (
-              <Button type="button" variant="outline" onClick={onClearProgram}>
-                프로그램 거르기 풀기
-              </Button>
-            )}
+        {error && onClearProgram ? (
+          <div className="flex flex-col items-start gap-3 py-6">
+            <Text variant="body" role="alert">
+              {error}
+            </Text>
+            <Button
+              type="button"
+              variant="mint"
+              size="sm"
+              onClick={() => {
+                onClearProgram();
+                // 누른 버튼이 사라지므로 거르기 버튼으로 초점을 옮긴다
+                document.getElementById(PROGRAM_FILTER_ID)?.focus();
+              }}
+            >
+              프로그램 거르기 풀기
+            </Button>
           </div>
+        ) : error ? (
+          <LoadError message={error} onRetry={onRetry} />
         ) : !items ? (
           <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
             {Array.from({ length: 6 }, (_, i) => (
@@ -169,13 +175,9 @@ export function ActivitiesView({
             </EmptyHeader>
           </Empty>
         ) : (
-          <DataTable caption="활동" columns={columns}>
+          <DataTable caption="활동" columns={COLUMNS}>
             {items.map((activity) => (
-              <ActivityRow
-                key={activity.id}
-                activity={activity}
-                joining={joining}
-              />
+              <ActivityRow key={activity.id} activity={activity} />
             ))}
           </DataTable>
         )}
@@ -185,14 +187,10 @@ export function ActivitiesView({
   );
 }
 
-function ActivityRow({
-  activity,
-  joining,
-}: {
-  activity: ActivitySummary;
-  joining: boolean;
-}) {
-  const { id, name, program, closedAt, recruitmentStatus: status } = activity;
+function ActivityRow({ activity }: { activity: ActivitySummary }) {
+  const { id, program, closedAt, recruitmentStatus: status } = activity;
+  // 모든 프로그램의 활동이 섞여 이름("17기")이 겹치기 쉬우므로 버튼 · 확인 창에는 프로그램 이름을 붙인다
+  const name = `${program.name} ${activity.name}`;
   return (
     <DataRow>
       <DataCell header>
@@ -202,7 +200,7 @@ function ActivityRow({
         >
           <ProgramLogo program={program} />
           <span className="flex min-w-0 flex-col">
-            <span className="break-words">{name}</span>
+            <span className="break-words">{activity.name}</span>
             <Text variant="caption" tone="muted" className="break-words">
               {program.name}
             </Text>
@@ -222,37 +220,29 @@ function ActivityRow({
           {closedAt ? '닫음' : labelOf(RECRUITMENT_STATUS_LABELS, status)}
         </Badge>
       </DataCell>
-      {joining && (
-        <>
-          <DataCell className="whitespace-nowrap">
-            {activity.joinMode
-              ? labelOf(JOIN_MODE_LABELS, activity.joinMode)
-              : '모름'}
-          </DataCell>
-          <DataCell className="whitespace-nowrap tabular-nums">
-            {capacityText(activity)}
-          </DataCell>
-        </>
-      )}
+      <DataCell className="whitespace-nowrap">
+        {labelOf(JOIN_MODE_LABELS, activity.joinMode)}
+      </DataCell>
+      <DataCell className="whitespace-nowrap tabular-nums">
+        {capacityText(activity)}
+      </DataCell>
       <DataCell>
         <div className="flex justify-end gap-2 whitespace-nowrap">
-          {closedAt !== undefined && (
-            <CloseActivity
-              activity={{ id, name, closedAt }}
-              trigger={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={`${name} ${closedAt ? '다시 열기' : '닫기'}`}
-                >
-                  {closedAt ? '다시 열기' : '닫기'}
-                </Button>
-              }
-            />
-          )}
+          <CloseActivity
+            activity={{ id, name, closedAt }}
+            trigger={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={`${name} ${closedAt ? '다시 열기' : '닫기'}`}
+              >
+                {closedAt ? '다시 열기' : '닫기'}
+              </Button>
+            }
+          />
           <DeleteActivity
-            activity={activity}
+            activity={{ id, name }}
             trigger={
               <Button
                 type="button"

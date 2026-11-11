@@ -107,22 +107,19 @@ export type Activity = {
 
 export type ActivityPage = { items: Activity[]; totalCount: number };
 
-/**
- * 전체 목록(GET /v1/activities)의 항목: 목록 행에 보이는 만큼만 싣는 요약이다. 쓰는 칸만 적는다.
- * joinMode · capacity · closedAt은 서버 dearby-server#195 전에는 오지 않아 없을 수 있다
- */
+/** 전체 목록(GET /v1/activities)의 항목: 목록 행에 보이는 만큼만 싣는 요약이다. 쓰는 칸만 적는다 */
 export type ActivitySummary = {
   id: string;
   programId: string;
   name: string;
   recruitment: DateRange;
-  period: DateRange;
   recruitmentStatus: RecruitmentStatus;
   /** 딸린 프로그램(프로그램 응답 그대로) */
   program: Program;
-  joinMode?: JoinMode;
-  capacity?: number | null;
-  closedAt?: string | null;
+  joinMode: JoinMode;
+  capacity: number | null;
+  /** 닫은 시각(UTC ISO 8601). 닫지 않았으면 null */
+  closedAt: string | null;
 };
 
 export type ActivitySummaryPage = {
