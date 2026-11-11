@@ -203,7 +203,7 @@ export function ProgramDetailView({
             label: '로고',
             value: program.logo
               ? `${program.logo.width} × ${program.logo.height}`
-              : '없음 (조직 로고로 보여요)',
+              : '없음',
           },
           {
             label: '브랜드 색',

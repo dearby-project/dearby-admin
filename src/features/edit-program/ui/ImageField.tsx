@@ -1,12 +1,13 @@
 import { Button, cn, Text } from '@dearby/design-system';
 import { IMAGE_TYPES } from '@/entities/program';
 
-/** 커버 · 로고 칸: 미리 보기와 "파일 고르기" · "지우기"(새 파일을 골랐으면 "고르기 취소"). 올리는 일은 저장할 때 한다 */
+/** 커버 · 로고 칸: 미리 보기와 "파일 고르기" · "지우기"(새 파일을 골랐으면 "고르기 취소", 지우기를 골랐으면 "되돌리기"). 올리는 일은 저장할 때 한다 */
 export function ImageField({
   id,
   shape,
   url,
   hasFile,
+  cleared,
   error,
   onPick,
   onKeep,
@@ -17,6 +18,8 @@ export function ImageField({
   shape: 'cover' | 'logo';
   url: string | null;
   hasFile: boolean;
+  /** 저장된 그림을 지우기로 골랐는지(되돌릴 수 있다) */
+  cleared: boolean;
   error: string | null;
   onPick: (file: File | undefined) => void;
   onKeep: () => void;
@@ -60,9 +63,18 @@ export function ImageField({
               파일 고르기
             </label>
           </Button>
-          {hasFile ? (
-            <Button type="button" variant="outline" size="sm" onClick={onKeep}>
-              고르기 취소
+          {hasFile || cleared ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onKeep();
+                // 누른 버튼이 사라지므로 초점을 파일 고르기로 옮긴다
+                document.getElementById(id)?.focus();
+              }}
+            >
+              {hasFile ? '고르기 취소' : '되돌리기'}
             </Button>
           ) : (
             url && (
@@ -71,7 +83,10 @@ export function ImageField({
                 variant="outline"
                 size="sm"
                 className="text-destructive"
-                onClick={onClear}
+                onClick={() => {
+                  onClear();
+                  document.getElementById(id)?.focus();
+                }}
               >
                 지우기
               </Button>

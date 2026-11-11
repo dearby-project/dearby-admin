@@ -63,9 +63,11 @@ export function TagPicker({
                 type="button"
                 aria-label={`${tag.name} 떼기`}
                 className="flex size-6 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() =>
-                  onChange(selected.filter((item) => item.id !== tag.id))
-                }
+                onClick={() => {
+                  onChange(selected.filter((item) => item.id !== tag.id));
+                  // 누른 X가 사라지므로 초점을 "태그 붙이기"로 옮긴다
+                  document.getElementById(id)?.focus();
+                }}
               >
                 <Icon name="close" size={12} />
               </button>

@@ -26,7 +26,6 @@ import {
   type ProgramVisibility,
 } from '@/entities/program';
 import { errorMessage } from '@/shared/api';
-import { useOrganizationPicker } from '../model/useOrganizationPicker';
 import type { IntroKey, ProgramForm } from '../model/useProgramForm';
 import { ImageField } from './ImageField';
 import { OrganizationPicker } from './OrganizationPicker';
@@ -71,13 +70,11 @@ function Help({
  */
 export function ProgramFields({ form }: { form: ProgramForm }) {
   const id = useId();
-  const picker = useOrganizationPicker();
-  const { images, problems, save, tagOptions } = form;
+  const { images, picker, problems, save, tagOptions } = form;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     form.submit();
   };
-  const colorValid = /^#[0-9a-f]{6}$/i.test(form.brandColor);
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
@@ -91,7 +88,7 @@ export function ProgramFields({ form }: { form: ProgramForm }) {
         </FieldLabel>
         {form.userProgram ? (
           // 사용자가 연 프로그램은 조직 프로그램으로 바꿀 수 없다(서버 400)
-          <Text variant="body" tone="muted" className="px-4">
+          <Text id={`${id}-org`} variant="body" tone="muted" className="px-4">
             {form.host
               ? `${form.host.name}님이 연 프로그램`
               : '사용자가 연 프로그램'}
@@ -184,9 +181,10 @@ export function ProgramFields({ form }: { form: ProgramForm }) {
         </Text>
       </div>
       <div className="flex flex-col gap-1.5">
-        <FieldLabel htmlFor={`${id}-tags`} className="px-4">
+        {/* 버튼 이름("태그 붙이기")이 칸 이름에 묻히지 않게 label로 잇지 않는다 */}
+        <Text variant="caption" tone="muted" className="px-4">
           태그
-        </FieldLabel>
+        </Text>
         <TagPicker
           id={`${id}-tags`}
           selected={form.tags}
@@ -211,6 +209,7 @@ export function ProgramFields({ form }: { form: ProgramForm }) {
           shape="cover"
           url={images.cover.url}
           hasFile={images.cover.hasFile}
+          cleared={images.cover.cleared}
           error={images.cover.error}
           onPick={(file) => void images.cover.pick(file)}
           onKeep={images.cover.keep}
@@ -226,6 +225,7 @@ export function ProgramFields({ form }: { form: ProgramForm }) {
           shape="logo"
           url={images.logo.url}
           hasFile={images.logo.hasFile}
+          cleared={images.logo.cleared}
           error={images.logo.error}
           onPick={(file) => void images.logo.pick(file)}
           onKeep={images.logo.keep}
@@ -244,13 +244,15 @@ export function ProgramFields({ form }: { form: ProgramForm }) {
               maxLength={7}
               autoComplete="off"
               aria-invalid={problems.brandColor !== null}
-              aria-describedby={`${id}-url-help`}
+              aria-describedby={
+                problems.brandColor ? `${id}-color-help` : undefined
+              }
               className="flex-1 font-mono"
             />
             <input
               type="color"
               aria-label="브랜드 색 고르기"
-              value={colorValid ? form.brandColor : '#000000'}
+              value={form.colorValid ? form.brandColor : '#000000'}
               onChange={(e) => form.setBrandColor(e.target.value)}
               className="size-11 shrink-0 cursor-pointer rounded-md border border-border bg-transparent p-1"
             />
@@ -267,15 +269,14 @@ export function ProgramFields({ form }: { form: ProgramForm }) {
             placeholder="https:// (선택)"
             autoComplete="off"
             aria-invalid={problems.websiteUrl !== null}
-            aria-describedby={`${id}-url-help`}
+            aria-describedby={
+              problems.websiteUrl ? `${id}-url-help` : undefined
+            }
           />
         </Field>
       </FieldGroup>
-      {/* 브랜드 색과 공식 사이트의 문제를 한 줄에 보인다(둘 다 이 줄을 설명으로 읽는다) */}
-      <Help
-        id={`${id}-url-help`}
-        problem={problems.websiteUrl ?? problems.brandColor}
-      />
+      <Help id={`${id}-color-help`} problem={problems.brandColor} />
+      <Help id={`${id}-url-help`} problem={problems.websiteUrl} />
       {INTRO_FIELDS.map(({ key, label }) => (
         <div key={key} className="flex flex-col gap-4">
           <FieldGroup>
@@ -305,6 +306,11 @@ export function ProgramFields({ form }: { form: ProgramForm }) {
               ? '고치지 못했어요. 다시 시도해 주세요'
               : '만들지 못했어요. 다시 시도해 주세요',
           )}
+        </Text>
+      )}
+      {form.missing.length > 0 && (
+        <Text variant="caption" tone="muted">
+          {`${form.missing.join(' · ')}을 넣어 주세요`}
         </Text>
       )}
       <Button

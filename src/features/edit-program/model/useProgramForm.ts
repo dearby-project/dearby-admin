@@ -19,6 +19,7 @@ import {
   type Tag,
 } from '@/entities/program';
 import { ApiError, isStaleError } from '@/shared/api';
+import { useOrganizationPicker } from './useOrganizationPicker';
 
 // 서버 규칙(프로그램 API "항목" · "사용자가 여는 프로그램")
 const NAME_MAX = 100;
@@ -28,6 +29,8 @@ const TAG_MAX = 10;
 const LINE_COUNT_MAX = 10;
 const LINE_MAX = 100;
 const HEX = /^#[0-9a-f]{6}$/i;
+/** 서버 이미지 크기 규칙(1~20000px) */
+const IMAGE_SIDE_MAX = 20000;
 const HTTPS = /^https:\/\/[^\s\p{Cc}]+$/u;
 
 /** 고른 여는 조직(폼에 보일 이름까지) */
@@ -72,8 +75,11 @@ function useImageChoice(purpose: ImagePurpose) {
   const [error, setError] = useState<string | null>(null);
   // 미리 보기 주소는 바꾸거나 닫을 때 반드시 풀어 준다
   const previewRef = useRef<string | null>(null);
+  // 고를 때마다 늘린다: 크기를 재는 동안 다른 파일을 고르거나 취소 · 닫기를 하면 늦게 끝난 결과는 버린다
+  const turn = useRef(0);
   useEffect(
     () => () => {
+      turn.current++;
       if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     },
     [],
@@ -89,13 +95,19 @@ function useImageChoice(purpose: ImagePurpose) {
     error,
     pick: async (file: File | undefined) => {
       if (!file) return;
+      const mine = ++turn.current;
       if (!IMAGE_TYPES.includes(file.type))
         return setError('PNG, JPEG, WebP 파일만 올릴 수 있어요');
       if (file.size > max)
         return setError(`${max / 1024 / 1024}MB 이하의 파일만 올릴 수 있어요`);
       const size = await measureImage(file);
+      if (mine !== turn.current) return;
       if (!size)
         return setError('이미지를 열지 못했어요. 다른 파일로 골라 주세요');
+      if (Math.max(size.width, size.height) > IMAGE_SIDE_MAX)
+        return setError(
+          `가로 · 세로 ${IMAGE_SIDE_MAX.toLocaleString()}px 이하의 이미지만 올릴 수 있어요`,
+        );
       setError(null);
       choose({
         kind: 'file',
@@ -105,10 +117,12 @@ function useImageChoice(purpose: ImagePurpose) {
       });
     },
     keep: () => {
+      turn.current++;
       setError(null);
       choose({ kind: 'keep' });
     },
     clear: () => {
+      turn.current++;
       setError(null);
       choose({ kind: 'clear' });
     },
@@ -156,9 +170,8 @@ export function useProgramForm({
   >({});
 
   const tagOptions = useTags();
+  const picker = useOrganizationPicker();
   const refresh = useRefreshPrograms();
-  // 고치다 404면 그 프로그램은 이미 없다: 뒤의 상세가 오류 화면으로 바뀌지 않게 상세를 다시 받지 않는다
-  const refreshExceptSelf = useRefreshPrograms(editing?.id);
 
   const introProblems = Object.fromEntries(
     INTRO_KEYS.map((key) => [key, linesProblem(parseLines(intro[key]))]),
@@ -169,7 +182,7 @@ export function useProgramForm({
         ? `${NAME_MAX}자까지 넣을 수 있어요`
         : null,
     description:
-      length(description) > DESCRIPTION_MAX
+      length(description.trim()) > DESCRIPTION_MAX
         ? `${DESCRIPTION_MAX}자까지 넣을 수 있어요`
         : null,
     brandColor:
@@ -189,6 +202,13 @@ export function useProgramForm({
     kind !== null &&
     (userProgram || organization !== null) &&
     Object.values(problems).every((problem) => problem === null);
+
+  /** 만들기 버튼이 꺼진 까닭(칸 문제는 칸 아래에 따로 보인다) */
+  const missing = [
+    !userProgram && organization === null && '여는 조직',
+    name.trim() === '' && '이름',
+    kind === null && '종류',
+  ].filter(Boolean) as string[];
 
   const imageInput = async (
     purpose: ImagePurpose,
@@ -247,7 +267,8 @@ export function useProgramForm({
         (error.code === 'UPLOAD_NOT_FOUND' || error.code === 'UPLOAD_MISMATCH')
       )
         uploaded.current = {};
-      if (isStaleError(error)) void refreshExceptSelf();
+      // 고치다 404면 이미 지운 프로그램이다: 상세도 다시 받아 뒤의 화면이 "이미 지운 프로그램이에요"가 된다
+      if (isStaleError(error)) void refresh();
     },
   });
 
@@ -264,6 +285,7 @@ export function useProgramForm({
     host: editing?.host ?? null,
     organization,
     setOrganization,
+    picker,
     name,
     setName,
     nameMax: NAME_MAX,
@@ -274,6 +296,8 @@ export function useProgramForm({
     descriptionMax: DESCRIPTION_MAX,
     brandColor,
     setBrandColor,
+    /** 색 고르기 칸에 넣을 수 있는 값인지 */
+    colorValid: HEX.test(brandColor),
     websiteUrl,
     setWebsiteUrl,
     visibility,
@@ -290,14 +314,17 @@ export function useProgramForm({
         ...cover,
         url: shownImage(cover.choice, editing?.cover ?? null),
         hasFile: cover.choice.kind === 'file',
+        cleared: cover.choice.kind === 'clear',
       },
       logo: {
         ...logo,
         url: shownImage(logo.choice, editing?.logo ?? null),
         hasFile: logo.choice.kind === 'file',
+        cleared: logo.choice.kind === 'clear',
       },
     },
     problems,
+    missing,
     valid,
     save,
     submit: () => {
