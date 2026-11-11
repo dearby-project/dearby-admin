@@ -131,7 +131,7 @@ export function ReportsView({
             </EmptyHeader>
           </Empty>
         ) : (
-          <DataTable caption={`${domain.label} 신고`} columns={[...COLUMNS]}>
+          <DataTable caption={`${domain.label} 신고`} columns={COLUMNS}>
             {data?.items.map((report) => (
               <ReportRow
                 key={report.id}
