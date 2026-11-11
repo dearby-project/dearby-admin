@@ -19,7 +19,7 @@ import {
   detailChanges,
   detailProblem,
   draftOf,
-  EMPTY_DETAIL,
+  normalizeDomain,
   type DetailDraft,
 } from './detail';
 
@@ -69,6 +69,10 @@ export function useOrganizationForm({
   const [initialDetail] = useState(() => draftOf(editing));
   const [detail, setDetail] = useState<DetailDraft>(initialDetail);
   const [search, setSearch] = useState('');
+  // 입력 중인 도메인은 잠깐 멈춘 뒤에만 썸네일에 반영한다(한 글자마다 Brandfetch를 부르지 않는다)
+  const thumbnailDomain = normalizeDomain(
+    useDebouncedValue(detail.homepageDomain),
+  );
   const [logo, setLogo] = useState<LogoChoice>({ kind: 'keep' });
   const [fileError, setFileError] = useState<string | null>(null);
   // 올린 로고의 업로드 id: 저장이 다른 칸 오류로 실패해도 같은 파일이면 다시 올리지 않는다
@@ -199,8 +203,7 @@ export function useOrganizationForm({
     },
     /** 로고가 없을 때 썸네일에 쓰는 칸: 입력 중인 종류 · 도메인 · 첫 글자 · 색을 바로 보인다 */
     thumbnail: {
-      homepageDomain:
-        detailChanges(detail, EMPTY_DETAIL).homepageDomain ?? null,
+      homepageDomain: thumbnailDomain,
       kind: detail.kind || null,
       initial: initial.trim() || Array.from(name.trim())[0] || '',
       brandColor: HEX.test(brandColor) ? brandColor : null,

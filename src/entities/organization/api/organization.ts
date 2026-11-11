@@ -77,19 +77,14 @@ export function useOrganizationChildren(
 
 /**
  * 상위 조직 · 합칠 대상 고르기용 서버 검색(첫 쪽만). 확인된 조직은 verified=true, 미확인 조직은 false.
- * q가 비면 서버는 검색하지 않고 이름 순 앞쪽을 준다. 시트를 열 때 부르고 enabled로 열린 동안만 받는다
+ * q가 비면 서버는 검색하지 않고 이름 순 앞쪽을 준다. 시트(폼)가 열려 있는 동안 부른다
  */
-export function useOrganizationSearch(
-  q: string,
-  verified: boolean,
-  enabled = true,
-) {
+export function useOrganizationSearch(q: string, verified: boolean) {
   return useQuery({
     queryKey: [...SEARCH_KEY, verified, q.trim()],
     queryFn: () =>
       authorizedFetch<OrganizationPage>(listPath(verified, q, 0, PICK_SIZE)),
     placeholderData: keepPreviousData,
-    enabled,
   });
 }
 

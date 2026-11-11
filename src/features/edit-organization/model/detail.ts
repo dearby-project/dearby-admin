@@ -90,7 +90,7 @@ export function draftOf(organization?: Organization): DetailDraft {
 }
 
 /** 소문자 호스트 이름으로 정리한다(스킴 · 경로 · 대문자 제거, 한글 도메인은 퓨니코드). 읽지 못하면 그대로 두어 서버 안내를 받는다 */
-function normalizeDomain(raw: string) {
+export function normalizeDomain(raw: string) {
   const value = raw.trim();
   if (value === '') return null;
   try {
