@@ -11,11 +11,11 @@ import {
 } from '@dearby/design-system';
 import {
   JOIN_MODE_LABELS,
+  formatRange,
   labelOf,
   RECRUITMENT_STATUS_LABELS,
   type Activity,
   type ActivityPage,
-  type DateRange,
 } from '@/entities/activity';
 import { CloseActivity, DeleteActivity } from '@/features/manage-activity';
 import {
@@ -34,23 +34,6 @@ const COLUMNS = [
   { label: '참여 방식', className: 'whitespace-nowrap' },
   { label: '동작', hidden: true, className: 'w-px' },
 ];
-
-const day = new Intl.DateTimeFormat('ko-KR', {
-  year: 'numeric',
-  month: 'numeric',
-  day: 'numeric',
-  timeZone: 'UTC',
-});
-
-/** "2026. 10. 14. ~ 2026. 11. 8. 23:59". 모르는 쪽은 비우고, 둘 다 모르면 "없음" */
-function rangeText({ from, to }: DateRange) {
-  const one = (value: DateRange['from']) =>
-    value
-      ? `${day.format(new Date(`${value.date}T00:00:00Z`))}${value.time ? ` ${value.time}` : ''}`
-      : '';
-  if (!from && !to) return '없음';
-  return `${one(from)} ~ ${one(to)}`.trim();
-}
 
 /** 프로그램 상세 아래의 활동 목록(상태 없음): 최근에 만든 순 20개씩, 줄을 누르면 편집 화면 */
 export function ProgramActivities({
@@ -148,7 +131,7 @@ function ActivityRow({
         </Link>
       </DataCell>
       <DataCell className="whitespace-nowrap tabular-nums">
-        {rangeText(activity.recruitment)}
+        {formatRange(activity.recruitment)}
       </DataCell>
       <DataCell className="whitespace-nowrap">
         <Badge variant={status === 'OPEN' ? 'mint' : 'outline'}>
