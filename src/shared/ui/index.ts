@@ -4,5 +4,7 @@ export { DetailList } from './detail-list';
 export { EditSheet } from './edit-sheet';
 export { LoadError } from './load-error';
 export { LoadingRegion } from './loading-region';
+export { restoreFocus } from './restore-focus';
 export { PageHeader } from './page-header';
 export { Pager } from './pager';
+export { StatusFilterGroup } from './status-filter';
