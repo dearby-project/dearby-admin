@@ -16,12 +16,12 @@
     "@dearby/design-system": "github:fixabley/dearby-design-system#cc43e9c1467c7747e3a1015991e030a7d692e75b",
     "@tanstack/react-query": "5.107.1",
     "next": "^16.4.5",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "4.3.3",
+    "@tailwindcss/postcss": "4.3.5",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -29,7 +29,7 @@
     "eslint-config-next": "^16.4.5",
     "eslint-config-prettier": "^10.1.8",
     "prettier": "3.9.10",
-    "tailwindcss": "4.3.3",
+    "tailwindcss": "4.3.5",
     "typescript": "^5"
   },
   "allowScripts": {
