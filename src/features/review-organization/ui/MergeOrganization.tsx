@@ -18,11 +18,11 @@ import {
   useMergeTargets,
   useOrganization,
   type OrganizationSummary,
+  organizationErrorMessage,
 } from '@/entities/organization';
 import { errorMessage } from '@/shared/api';
 import { DetailList, EditSheet, LoadError, LoadingRegion } from '@/shared/ui';
 import { useOrganizationAction } from '../model/action';
-import { organizationErrorMessage } from '../model/errors';
 
 // 서버에 이름 검색이 없어 받은 목록을 브라우저에서 거른다: 이름에 넣은 글자가 들어 있으면(대소문자 무시) 남긴다.
 // cmdk 기본 거르기(흩어진 글자 맞춤)는 엉뚱한 조직까지 남겨 쓰지 않는다
@@ -40,9 +40,12 @@ const containsName = (_value: string, search: string, keywords?: string[]) =>
 export function MergeOrganization({
   organization,
   trigger,
+  onGone,
 }: {
   organization: OrganizationSummary;
   trigger: ReactNode;
+  /** 합친 뒤 부른다. 상세 화면이 목록으로 돌아가는 데 쓴다(주면 이 조직의 상세는 다시 받지 않는다) */
+  onGone?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -52,7 +55,14 @@ export function MergeOrganization({
       title="다른 조직으로 합치기"
       trigger={trigger}
     >
-      <MergeForm organization={organization} onDone={() => setOpen(false)} />
+      <MergeForm
+        organization={organization}
+        onGone={onGone}
+        onDone={() => {
+          setOpen(false);
+          onGone?.();
+        }}
+      />
     </EditSheet>
   );
 }
@@ -60,9 +70,11 @@ export function MergeOrganization({
 function MergeForm({
   organization,
   onDone,
+  onGone,
 }: {
   organization: OrganizationSummary;
   onDone: () => void;
+  onGone?: () => void;
 }) {
   const targets = useMergeTargets();
   const [target, setTarget] = useState<OrganizationSummary | null>(null);
@@ -72,6 +84,7 @@ function MergeForm({
     () => mergeOrganization(organization.id, target!.id),
     '조직을 합쳤어요',
     onDone,
+    onGone && organization.id,
   );
 
   const groups = targets.data && [

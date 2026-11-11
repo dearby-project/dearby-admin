@@ -5,3 +5,4 @@ export { EditSheet } from './edit-sheet';
 export { LoadError } from './load-error';
 export { LoadingRegion } from './loading-region';
 export { PageHeader } from './page-header';
+export { Pager } from './pager';

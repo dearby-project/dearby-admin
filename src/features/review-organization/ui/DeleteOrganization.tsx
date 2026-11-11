@@ -4,9 +4,9 @@ import { useState, type ReactNode } from 'react';
 import {
   deleteOrganization,
   type OrganizationSummary,
+  organizationErrorMessage,
 } from '@/entities/organization';
 import { ConfirmDialog } from '@/shared/ui';
-import { organizationErrorMessage } from '../model/errors';
 import { useOrganizationAction } from '../model/action';
 
 /**
@@ -16,15 +16,22 @@ import { useOrganizationAction } from '../model/action';
 export function DeleteOrganization({
   organization,
   trigger,
+  onGone,
 }: {
   organization: OrganizationSummary;
   trigger: ReactNode;
+  /** 지운 뒤 부른다. 상세 화면이 목록으로 돌아가는 데 쓴다(주면 이 조직의 상세는 다시 받지 않는다) */
+  onGone?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const remove = useOrganizationAction(
     () => deleteOrganization(organization.id),
     '조직을 지웠어요',
-    () => setOpen(false),
+    () => {
+      setOpen(false);
+      onGone?.();
+    },
+    onGone && organization.id,
   );
   return (
     <ConfirmDialog
