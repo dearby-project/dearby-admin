@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+/* 디자인 시스템의 토큰(@theme)·Pretendard·다크(.dk)·기본 스타일 */
+@import '@dearby/design-system/styles.css';
+
+/* Tailwind는 node_modules를 스스로 읽지 않으니 디자인 시스템 컴포넌트의 클래스 이름을 여기서 찾게 한다 */
+@source "../../node_modules/@dearby/design-system/dist";

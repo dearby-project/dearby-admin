@@ -1,0 +1,13 @@
+# 편집기 공통 모양. 코드 모양(따옴표·세미콜론·끝 쉼표·한 줄 길이)은 Prettier(.prettierrc)가 맡고 디자인 시스템과 같다.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
