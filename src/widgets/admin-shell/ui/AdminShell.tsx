@@ -30,7 +30,7 @@ const NAV: readonly NavItem[] = [
     href: '/organizations',
     section: '/organizations',
   },
-  { label: '프로그램', icon: 'books' },
+  { label: '프로그램', icon: 'books', href: '/programs' },
   { label: '활동', icon: 'calendar' },
   { label: '직무 분류', icon: 'hash', href: '/job-categories' },
   { label: '승인', icon: 'checkmark' },

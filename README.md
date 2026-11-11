@@ -74,14 +74,17 @@ npm run dev                   # http://localhost:3001
 src/
   app/        Next 경로만(레이아웃 · 페이지 · 공급자 · 로그인 BFF). 운영자 화면은 (admin) 묶음 아래
   views/      화면(FSD의 pages 계층, Next의 pages와 겹치지 않게 views)
-  views/      job-categories · organizations · organization-detail · unverified-organizations · discord-callback
+  views/      job-categories · organizations · organization-detail · unverified-organizations · programs · program-detail · discord-callback
   widgets/    admin-shell: 왼쪽 메뉴와 내용 칸
   features/   auth: 로그인 버튼 · 디스코드 콜백 · 운영자 판정(AdminGate) · 로그아웃,
               edit-job-category: 직무 분류 만들기 · 고치기 시트와 지우기,
               edit-organization: 조직 만들기 · 고치기 시트(이름 · 상위 조직 · 로고 업로드 · 브랜드 색 · 첫 글자),
-              review-organization: 미확인 조직 확인하기 · 합치기 시트 · 지우기
+              review-organization: 미확인 조직 확인하기 · 합치기 시트 · 지우기,
+              edit-program: 프로그램 만들기 · 고치기 시트(여는 조직 검색 · 종류 · 태그 · 커버 · 로고 · 소개 세 칸),
+              manage-program: 프로그램 숨기기 · 숨김 풀기 · 지우기
   entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me),
-              job-category: 나무 API · 펼치기 · 순서, organization: 목록(이름 검색) · 하위 목록 · 미확인 목록 · 상위 조직 · 합칠 대상 검색 · 상세 · 쓰기 · 로고 업로드 API
+              job-category: 나무 API · 펼치기 · 순서, organization: 목록(이름 검색) · 하위 목록 · 미확인 목록 · 상위 조직 · 합칠 대상 검색 · 상세 · 쓰기 · 로고 업로드 API,
+              program: 목록 · 상세 · 쓰기 · 숨기기 · 태그 사전 · 커버 · 로고 업로드 API, 썸네일(프로그램 로고, 없으면 OrganizationLogo)
   shared/     api: fetch 감싼 함수 · 오류 문장, lib: PKCE · GIS · 화면 모드,
               ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 불러오기
 ```
@@ -96,7 +99,7 @@ src/
 ### 화면 틀
 
 - 넓은 화면 중심입니다(`widgets/admin-shell`). 왼쪽 메뉴(220, 화면 높이에 붙어 있음) · 오른쪽 내용(최대 1200). 768보다 좁으면 메뉴가 위로 올라가 가로로 넘깁니다. 맨 앞에 키보드용 "본문으로 건너뛰기"가 있습니다.
-- 메뉴: 조직 · 프로그램 · 활동 · 직무 분류 · 승인 · 신고 · 문의 · 필터 구성. 화면이 있는 직무 분류(`/job-categories`)와 조직(`/organizations`)만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
+- 메뉴: 조직 · 프로그램 · 활동 · 직무 분류 · 승인 · 신고 · 문의 · 필터 구성. 화면이 있는 직무 분류(`/job-categories`) · 조직(`/organizations`) · 프로그램(`/programs`)만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
 - 화면마다 맨 위에 `PageHeader`(h1과 화면 액션)를 둡니다. 시트 · 대화상자는 연 버튼(Radix Trigger)으로 초점을 돌리고, 그 버튼이 사라졌으면(지움 · 합침) 화면 제목으로 옮깁니다(`restoreFocus`).
 - 첫 화면(`/`)은 아직 따로 없어 직무 분류로 보냅니다.
 
@@ -137,6 +140,21 @@ src/
   - 후보는 서버 이름 검색(`?q=`)으로 확인된 조직과 미확인 조직을 각각 20개씩 받습니다(옛 1000개 상한 없음). 입력을 멈추면 다시 찾고, 더 있으면 이름을 더 입력하게 안내합니다. 처리한 뒤에는 다음에 열 때 다시 받습니다.
 - 지우기: 확인 대화상자(빨강 채움)로 묻고 `DELETE /v1/organizations/{id}`. 현직업으로 고른 사람이 있으면 409 `HAS_CURRENT_JOBS` "현직업으로 고른 사람이 있어 지울 수 없어요. 다른 조직으로 합쳐 주세요"입니다.
 - 400(확인된 원본 · 없는 대상 · 같은 조직)은 서버 안내를 그대로, 404는 "이미 처리된 조직이에요"이고, 둘 다 다른 운영자가 먼저 처리했을 수 있어 목록을 다시 불러옵니다. 성공하면 목록을 다시 받은 뒤 대화상자 · 시트를 닫고 토스트로 알립니다(다시 받은 뒤 닫아야 처리한 줄이 이미 없어 초점이 화면 제목으로 간다). 직무 분류도 같습니다.
+
+## 프로그램 관리
+
+`/programs`(메뉴 "프로그램"), `/programs/{id}`. 서버 [프로그램 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/program.md)와 [업로드 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/uploads.md)를 씁니다(`entities/program`, `features/edit-program` · `features/manage-program`, `views/programs` · `views/program-detail`).
+
+- 목록: `GET /v1/programs`의 운영자용 조건(`includeHidden=true` · `includeLinkOnly=true`, 서버 프로그램 API "운영자용 목록")으로 숨긴 · 링크 전용 · 연 사람이 탈퇴한 프로그램까지 모두 이름 순 50개씩 보입니다. 이름 찾기는 서버 `q`(치는 동안 0.25초 기다린다, 100자까지), 여는 쪽 거르기는 전체 · 조직 · 사용자(`host`)이고, 바꾸면 첫 쪽으로 갑니다. 줄은 썸네일 · 이름 · 여는 쪽, 종류, 상태(공개 · 링크 전용, 숨겼으면 숨김), 활동 개수(모집 중 · 예정 · 지난), 지우기. 조건을 보내므로 ADMIN 토큰이어야 합니다(아니면 403).
+- 상세: 여는 쪽(조직이면 상위 조직 경로와 함께 조직 상세로 이어짐, 사용자가 연 프로그램이면 그 사람 이름), 종류 · 공개 범위 · 숨김 표시, 소개 · 태그 · 공식 사이트 · 커버 · 로고 · 브랜드 색 · 활동 개수 · 최근 활동 · 소개 세 칸. 화면 머리에 고치기 · 숨기기(숨김 풀기) · 지우기. 지우면 목록으로 돌아가고, 숨기면 그 자리에 남습니다.
+- 만들기 · 고치기: 여는 조직(필수, 확인된 조직을 서버 이름 검색 `q`로 찾는다. 결과는 "서울대학교 › 공과대학"처럼 상위 이름을 붙여 보인다) · 이름 · 종류(프로그램 · 이벤트 두 묶음) · 소개(한 줄 200자) · 공개 범위(공개 · 링크 전용) · 태그(태그 사전에서 10개까지, 붙인 순서) · 커버 · 로고 · 브랜드 색 · 공식 사이트(`https://`) · 소개 세 칸(이런 분께 추천해요 · 미리 알면 좋아요 · 얻어 가는 것: 한 줄에 하나, 10줄 · 줄마다 100자, 빈 줄은 버린다). 만들면 그 상세로 갑니다.
+  - 고치기는 전체 바꾸기라 늘 모든 칸을 보냅니다. 사용자가 연 프로그램은 조직 프로그램으로 바꿀 수 없어(서버 400) 여는 쪽을 읽기 전용으로 보이고 `organizationId: null`을 그대로 보냅니다. 어드민에서 만드는 프로그램은 늘 조직 프로그램입니다(조직 없이 만들면 운영자 본인이 연 사용자 프로그램이 된다).
+  - 커버(5MB) · 로고(2MB): png · jpeg · webp를 고르면 브라우저가 픽셀 크기를 재고(`createImageBitmap`, 서버는 이미지를 열지 않는다. 가로 · 세로 20000px까지) 저장할 때 `POST /v1/uploads` → 저장소 `PUT` → `{uploadId, width, height}`로 보냅니다. 그대로 두면 받은 `{url, width, height}`를 다시 보내고, 지우면 `null`입니다(저장 전에는 "되돌리기"로 돌린다). 크기를 재는 동안 다른 파일을 고르면 늦게 끝난 결과는 버립니다. 다른 칸 오류로 저장이 실패해도 같은 파일은 다시 올리지 않습니다.
+  - 태그 사전을 만들고 고치는 화면은 아직 없습니다(태그는 서버 API로 넣는다).
+- 숨기기 · 숨김 풀기: 확인 대화상자로 묻고 `PUT` · `DELETE /v1/programs/{id}/hidden`. 숨기면 발견 · 홈 · 공개 조회에서 빠집니다.
+- 지우기: 확인 대화상자(빨강 채움). 활동이 있으면 409 `HAS_ACTIVITIES` "활동이 있어 지울 수 없어요…"입니다.
+- 안내: 409 `PROGRAM_NAME_TAKEN` "같은 이름의 프로그램이 있어요", `STORAGE_DISABLED` "지금은 이미지를 올릴 수 없어요", 업로드 실패(`UPLOAD_*`) · 502. 그 밖의 400은 서버 안내를 그대로 보입니다.
+- 썸네일(`entities/program`의 `ProgramLogo`): 프로그램 로고가 있으면 그것, 없으면 여는 조직의 `OrganizationLogo`(로고 → 도메인 로고 → 종류 아이콘 → 첫 글자, 위 "조직 관리")에 맡깁니다. 사용자가 연 프로그램은 연 사람의 사진 → 첫 글자입니다. 순서는 `OrganizationLogo` 한 곳에만 둡니다.
 
 ## 배포 전에 할 일
 
