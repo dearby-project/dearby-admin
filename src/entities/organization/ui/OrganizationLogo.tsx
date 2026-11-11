@@ -20,7 +20,7 @@ type Thumbnail = {
 };
 
 /**
- * 조직 썸네일. 순서: 로고 → 홈페이지 도메인의 Brandfetch 로고(hotlink, 클라이언트 id가 있을 때) → 종류 아이콘 → 첫 글자.
+ * 조직 썸네일. 순서: 로고 → 홈페이지 도메인의 Brandfetch 아이콘(hotlink, fallback/404로 로고가 없으면 진짜 404를 받아 다음 단계로 넘어간다, 클라이언트 id가 있을 때) → 종류 아이콘 → 첫 글자.
  * 이미지를 불러오지 못하면 다음 단계로 넘어간다. 로고 주소가 바뀌면 처음부터 다시 시도한다
  */
 export function OrganizationLogo({
@@ -31,7 +31,7 @@ export function OrganizationLogo({
   const sources = [
     thumbnail.logoUrl,
     thumbnail.homepageDomain && BRANDFETCH_CLIENT_ID
-      ? `https://cdn.brandfetch.io/${encodeURIComponent(thumbnail.homepageDomain)}?c=${encodeURIComponent(BRANDFETCH_CLIENT_ID)}`
+      ? `https://cdn.brandfetch.io/${encodeURIComponent(thumbnail.homepageDomain)}/fallback/404/icon?c=${encodeURIComponent(BRANDFETCH_CLIENT_ID)}`
       : null,
   ].filter((source): source is string => source !== null);
   return (
