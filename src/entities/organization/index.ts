@@ -20,6 +20,11 @@ export {
   verifyOrganization,
 } from './api/organization';
 export { LOGO_MAX_BYTES, LOGO_TYPES, uploadOrganizationLogo } from './api/logo';
+export {
+  SEARCH_MAX,
+  useOrganizationSearch,
+  type OrganizationSearchItem,
+} from './api/search';
 export { organizationErrorMessage } from './lib/errors';
 export type {
   Organization,
