@@ -74,7 +74,7 @@ npm run dev                   # http://localhost:3001
 src/
   app/        Next 경로만(레이아웃 · 페이지 · 공급자 · 로그인 BFF). 운영자 화면은 (admin) 묶음 아래
   views/      화면(FSD의 pages 계층, Next의 pages와 겹치지 않게 views)
-  views/      job-categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activity-editor · discord-callback
+  views/      job-categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-editor · discord-callback
   widgets/    admin-shell: 왼쪽 메뉴와 내용 칸
   features/   auth: 로그인 버튼 · 디스코드 콜백 · 운영자 판정(AdminGate) · 로그아웃,
               edit-job-category: 직무 분류 만들기 · 고치기 시트와 지우기,
@@ -87,7 +87,7 @@ src/
   entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me),
               job-category: 나무 API · 펼치기 · 순서, organization: 목록(이름 검색) · 하위 목록 · 미확인 목록 · 상위 조직 · 합칠 대상 검색 · 상세 · 쓰기 · 로고 업로드 API,
               program: 목록 · 상세 · 쓰기 · 숨기기 · 태그 사전 · 커버 · 로고 업로드 API, 썸네일(프로그램 로고, 없으면 OrganizationLogo),
-              activity: 프로그램별 목록 · 상세 · 쓰기 · 닫기 API
+              activity: 전체 목록(운영자용 조건) · 프로그램별 목록 · 상세 · 쓰기 · 닫기 API, 기간 표기
   shared/     api: fetch 감싼 함수 · 오류 문장, lib: PKCE · GIS · 화면 모드,
               ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 불러오기
 ```
@@ -102,7 +102,7 @@ src/
 ### 화면 틀
 
 - 넓은 화면 중심입니다(`widgets/admin-shell`). 왼쪽 메뉴(220, 화면 높이에 붙어 있음) · 오른쪽 내용(최대 1200). 768보다 좁으면 메뉴가 위로 올라가 가로로 넘깁니다. 맨 앞에 키보드용 "본문으로 건너뛰기"가 있습니다.
-- 메뉴: 조직 · 프로그램 · 활동 · 직무 분류 · 승인 · 신고 · 문의 · 필터 구성. 화면이 있는 직무 분류(`/job-categories`) · 조직(`/organizations`) · 프로그램(`/programs`)만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
+- 메뉴: 조직 · 프로그램 · 활동 · 직무 분류 · 승인 · 신고 · 문의 · 필터 구성. 화면이 있는 직무 분류(`/job-categories`) · 조직(`/organizations`) · 프로그램(`/programs`) · 활동(`/activities`) · 신고 · 문의만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
 - 화면마다 맨 위에 `PageHeader`(h1과 화면 액션)를 둡니다. 시트 · 대화상자는 연 버튼(Radix Trigger)으로 초점을 돌리고, 그 버튼이 사라졌으면(지움 · 합침) 화면 제목으로 옮깁니다(`restoreFocus`).
 - 첫 화면(`/`)은 아직 따로 없어 직무 분류로 보냅니다.
 
@@ -159,9 +159,17 @@ src/
 - 안내: 409 `PROGRAM_NAME_TAKEN` "같은 이름의 프로그램이 있어요", `STORAGE_DISABLED` "지금은 이미지를 올릴 수 없어요", 업로드 실패(`UPLOAD_*`) · 502. 그 밖의 400은 서버 안내를 그대로 보입니다.
 - 썸네일(`entities/program`의 `ProgramLogo`): 프로그램 로고가 있으면 그것, 없으면 여는 조직의 `OrganizationLogo`(로고 → 도메인 로고 → 종류 아이콘 → 첫 글자, 위 "조직 관리")에 맡깁니다. 사용자가 연 프로그램은 연 사람의 사진 → 첫 글자입니다. 순서는 `OrganizationLogo` 한 곳에만 둡니다.
 
+## 활동 목록
+
+`/activities`(메뉴 "활동"): 모든 프로그램의 활동입니다(`views/activities`).
+
+- `GET /v1/activities`의 운영자용 조건(`includeHiddenPrograms` · `includeLinkOnlyPrograms` · `includeClosed`, 서버 활동 API "운영자용 조건")으로 숨긴 · 링크 전용 프로그램의 활동과 오래전에 닫힌 활동까지 50개씩 보입니다. 순서는 서버 묶음 순서(모집 중 → 모집 예정 → 지난 활동)입니다. 조건을 보내므로 ADMIN 토큰이어야 합니다.
+- 이름 찾기(서버 `q`, 치는 동안 0.25초 기다린다), 모집 상태(전체 · 모집 중 · 모집 예정 · 모집 끝), 여는 쪽(전체 · 조직 · 사용자), 프로그램 거르기(펼치면 이름 순 20개, 이름으로 찾는다, 맨 위 "모든 프로그램"이 풀기). 프로그램을 고르면 서버가 여는 쪽을 보지 않아 여는 쪽 거르기를 숨기고 풉니다. 바꾸면 첫 쪽으로 갑니다. 고른 프로그램이 그새 지워지면 다시 시도 대신 "프로그램 거르기 풀기"를 보입니다.
+- 줄: 프로그램 썸네일 · 이름과 프로그램 이름(활동 이름이 프로그램끼리 겹치기 쉬워 버튼 · 확인 창에도 프로그램 이름을 붙인다)(누르면 `/programs/{프로그램}/activities/{활동}` 편집 화면, 메뉴는 "프로그램"이 켜진다) · 모집 기간 · 모집 상태(닫은 활동은 "닫음") · 참여 방식 · 정원(바깥 신청은 "없음", 앱 참여에 정원이 없으면 "제한 없음") · 닫기(다시 열기) · 지우기.
+
 ## 프로그램의 활동
 
-`/programs/{id}`의 "활동" 표, `/programs/{id}/activities/new`(만들기), `/programs/{id}/activities/{activityId}`(고치기). 서버 [활동 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/activity.md)를 씁니다(`entities/activity`, `features/edit-activity` · `features/manage-activity`, `views/activity-editor`). 메뉴의 "활동"은 아직 따로 화면이 없어 흐리게 둡니다(활동은 프로그램 안에서 다룬다).
+`/programs/{id}`의 "활동" 표, `/programs/{id}/activities/new`(만들기), `/programs/{id}/activities/{activityId}`(고치기). 서버 [활동 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/activity.md)를 씁니다(`entities/activity`, `features/edit-activity` · `features/manage-activity`, `views/activity-editor`).
 
 - 목록: `GET /v1/programs/{id}/activities`를 최근에 만든 순 20개씩. 칸은 이름(누르면 편집 화면) · 모집 기간 · 모집 상태(모집 중은 민트, 닫은 활동은 "닫음") · 참여 방식 · 닫기(다시 열기) · 지우기. 위에 "활동 만들기".
 - 편집기는 시트가 아니라 전체 화면입니다(일정 50개 · 구분 5묶음 · 항목마다 덮어쓰기가 480 시트에 들어가지 않는다). 아래에 붙은 저장 줄에 저장을 막는 까닭과 서버 오류를 보입니다.

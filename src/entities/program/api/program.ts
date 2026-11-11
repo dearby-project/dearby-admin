@@ -35,11 +35,14 @@ export function usePrograms({
   size,
   q,
   host,
+  enabled = true,
 }: {
   page: number;
   size: number;
   q: string;
   host: ProgramHostFilter;
+  /** false면 받지 않는다(펼쳤을 때만 찾는 고르기) */
+  enabled?: boolean;
 }) {
   const query = q.trim();
   const params = new URLSearchParams({
@@ -54,6 +57,7 @@ export function usePrograms({
     queryKey: [...PROGRAM_LIST_KEY, page, size, query, host],
     queryFn: () => authorizedFetch<ProgramPage>(`/v1/programs?${params}`),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

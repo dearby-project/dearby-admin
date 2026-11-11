@@ -1,13 +1,16 @@
 export {
+  ACTIVITY_SEARCH_MAX,
   createActivity,
   deleteActivity,
   setActivityClosed,
   updateActivity,
+  useActivities,
   useActivity,
   useProgramActivities,
   useRefreshActivities,
 } from './api/activity';
 export { activityErrorMessage } from './lib/errors';
+export { formatRange } from './lib/format';
 export {
   GROUP_LABEL_LABELS,
   JOIN_MODE_LABELS,
@@ -21,9 +24,11 @@ export type {
   Activity,
   ActivityInput,
   ActivityPage,
+  ActivitySummary,
   DateRange,
   DateTime,
   JoinMode,
+  RecruitmentStatus,
   Place,
   Schedule,
   SchedulePhase,

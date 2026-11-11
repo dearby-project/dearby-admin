@@ -4,7 +4,14 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { authorizedFetch } from '@/entities/session';
-import type { Activity, ActivityInput, ActivityPage } from '../model/types';
+import type { ProgramHostFilter } from '@/entities/program';
+import type {
+  Activity,
+  ActivityInput,
+  ActivityPage,
+  ActivitySummaryPage,
+  RecruitmentStatus,
+} from '../model/types';
 
 // 서버 활동 API(docs/api/activity.md). 조회는 공개이고 쓰기 · 닫기는 ADMIN(또는 권한이 있는 사람)이다
 
@@ -12,6 +19,60 @@ import type { Activity, ActivityInput, ActivityPage } from '../model/types';
 const ACTIVITIES_KEY = ['activities'] as const;
 /** 프로그램별 관리 목록(프로그램 id · 쪽이 뒤에 붙는다) */
 const PROGRAM_ACTIVITIES_KEY = ['activities', 'program'] as const;
+/** 전체 목록의 쿼리 키(조건이 뒤에 붙는다) */
+const ACTIVITY_LIST_KEY = ['activities', 'list'] as const;
+/** 서버 이름 검색 q 상한 */
+export const ACTIVITY_SEARCH_MAX = 100;
+
+/**
+ * 모든 프로그램의 활동 한 쪽(운영자용 조건, 서버 활동 API "운영자용 조건"): 숨긴 · 링크 전용 프로그램의 활동과
+ * 오래전에 닫힌 활동까지 넣는다. 순서는 서버 묶음 순서(모집 중 → 예정 → 지난)다. 조건을 보내므로 ADMIN 토큰이어야 한다
+ */
+export function useActivities({
+  page,
+  size,
+  q,
+  status,
+  programId,
+  host,
+}: {
+  page: number;
+  size: number;
+  q: string;
+  /** null이면 세 묶음 모두 */
+  status: RecruitmentStatus | null;
+  programId: string | null;
+  /** 프로그램을 고르면 서버가 보지 않는다 */
+  host: ProgramHostFilter;
+}) {
+  const query = q.trim().slice(0, ACTIVITY_SEARCH_MAX);
+  const params = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+    includeHiddenPrograms: 'true',
+    includeLinkOnlyPrograms: 'true',
+    includeClosed: 'true',
+  });
+  if (query) params.set('q', query);
+  if (status) params.set('recruitmentStatus', status);
+  if (programId) params.set('programId', programId);
+  else if (host) params.set('programHost', host);
+  return useQuery({
+    queryKey: [
+      ...ACTIVITY_LIST_KEY,
+      page,
+      size,
+      query,
+      status,
+      programId,
+      host,
+    ],
+    queryFn: () =>
+      authorizedFetch<ActivitySummaryPage>(`/v1/activities?${params}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** 활동 하나 */
 const ACTIVITY_DETAIL_KEY = ['activities', 'detail'] as const;
 

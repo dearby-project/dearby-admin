@@ -1,3 +1,5 @@
+import type { Program } from '@/entities/program';
+
 /** 날짜와 시각(한국 시각). date는 yyyy-MM-dd, time은 HH:mm이고 모르면 null */
 export type DateTime = { date: string; time: string | null };
 
@@ -104,6 +106,26 @@ export type Activity = {
 };
 
 export type ActivityPage = { items: Activity[]; totalCount: number };
+
+/** 전체 목록(GET /v1/activities)의 항목: 목록 행에 보이는 만큼만 싣는 요약이다. 쓰는 칸만 적는다 */
+export type ActivitySummary = {
+  id: string;
+  programId: string;
+  name: string;
+  recruitment: DateRange;
+  recruitmentStatus: RecruitmentStatus;
+  /** 딸린 프로그램(프로그램 응답 그대로) */
+  program: Program;
+  joinMode: JoinMode;
+  capacity: number | null;
+  /** 닫은 시각(UTC ISO 8601). 닫지 않았으면 null */
+  closedAt: string | null;
+};
+
+export type ActivitySummaryPage = {
+  items: ActivitySummary[];
+  totalCount: number;
+};
 
 /**
  * 만들기 · 고치기 본문. 고치기는 전체 바꾸기라 빠진 칸은 비워진다.
