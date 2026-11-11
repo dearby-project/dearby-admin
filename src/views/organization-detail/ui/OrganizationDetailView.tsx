@@ -13,7 +13,6 @@ import {
   OrganizationLogo,
   type Organization,
   type OrganizationPage,
-  type OrganizationSummary,
 } from '@/entities/organization';
 import { OrganizationSheet } from '@/features/edit-organization';
 import {
@@ -150,6 +149,10 @@ export function OrganizationDetailView({
               </Link>
             </li>
           ))}
+          <li className="flex items-center gap-1" aria-current="page">
+            <Icon name="chevronRight" size={12} />
+            {name}
+          </li>
         </ol>
       </nav>
       <div className="mb-6 flex items-center gap-4">
@@ -213,7 +216,7 @@ export function OrganizationDetailView({
               </Text>
             )}
             <OrganizationSheet
-              parent={summary(organization)}
+              parent={organization}
               title={`${name} 아래에 만들기`}
               trigger={
                 <Button type="button" variant="outline" size="sm" icon="add">
@@ -264,17 +267,3 @@ export function OrganizationDetailView({
     </>
   );
 }
-
-const summary = ({
-  id,
-  name,
-  logoUrl,
-  brandColor,
-  initial,
-}: Organization): OrganizationSummary => ({
-  id,
-  name,
-  logoUrl,
-  brandColor,
-  initial,
-});

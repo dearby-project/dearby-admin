@@ -69,7 +69,9 @@ export function useOrganizationForm({
   };
 
   const candidates = useParentCandidates();
+  // 고치다 404면 그 조직은 이미 없다: 뒤의 상세가 오류 화면으로 바뀌지 않게 상세를 다시 받지 않는다
   const refresh = useRefreshOrganizations();
+  const refreshExceptSelf = useRefreshOrganizations(editing?.id);
 
   const pickFile = (file: File | undefined) => {
     if (!file) return;
@@ -141,7 +143,7 @@ export function useOrganizationForm({
         (error.code === 'UPLOAD_NOT_FOUND' || error.code === 'UPLOAD_MISMATCH')
       )
         uploaded.current = null;
-      if (isStaleError(error)) void refresh();
+      if (isStaleError(error)) void refreshExceptSelf();
     },
   });
 

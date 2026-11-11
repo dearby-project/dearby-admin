@@ -123,7 +123,7 @@ src/
 
 ## 미확인 조직
 
-`/organizations/unverified`(메뉴 "조직"). 서버 [조직 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/organization.md) "미확인 조직"의 운영자 보기 · 확인 · 합치기를 씁니다(`entities/organization`, `features/review-organization`, `views/unverified-organizations`). 확인된 조직의 만들기 · 고치기 화면은 아직 없습니다.
+`/organizations/unverified`(메뉴 "조직"). 서버 [조직 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/organization.md) "미확인 조직"의 운영자 보기 · 확인 · 합치기를 씁니다(`entities/organization`, `features/review-organization`, `views/unverified-organizations`). 확인된 조직의 만들기 · 고치기는 위 "조직 관리"에 있고, 이 목록의 조직 이름은 그 상세로 이어집니다.
 
 - 목록: `GET /v1/organizations?verified=false`를 이름 순으로 50개씩 보이고 화면 머리에 전체 수, 아래에 이전 · 다음을 둡니다. 처리해서 마지막 쪽이 비면 남은 마지막 쪽을 보입니다. 다른 쪽을 받는 동안은 앞 쪽을 보이며 불러오는 중으로 알리고, 끝 쪽의 이전 · 다음은 `disabled` 대신 `aria-disabled`로 막아, 누른 버튼에 초점이 그대로 남습니다.
 - 확인하기: `PATCH /v1/organizations/{id} {"verified": true}`. 되돌리지 않으므로(확인하면 공개 목록에 나온다) 확인 대화상자로 한 번 묻습니다.

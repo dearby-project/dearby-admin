@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { toast } from '@dearby/design-system';
 import { useRefreshOrganizations } from '@/entities/organization';
-import { isStaleError } from '@/shared/api';
+import { ApiError, isStaleError } from '@/shared/api';
 
 /**
  * 확인 · 합치기 · 지우기의 공통 흐름: 성공하면 조직 목록 · 상세를 다시 받은 뒤 토스트를 띄우고 onDone(닫기).
@@ -24,7 +24,10 @@ export function useOrganizationAction(
       onDone();
     },
     onError: (error) => {
-      if (isStaleError(error)) void refresh();
+      // 다른 운영자가 먼저 지운 · 합친 조직의 상세 화면이면 목록으로 돌려보낸다
+      if (gone && error instanceof ApiError && error.status === 404)
+        void refresh().then(onDone);
+      else if (isStaleError(error)) void refresh();
     },
   });
 }

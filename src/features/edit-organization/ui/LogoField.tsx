@@ -28,8 +28,21 @@ export function LogoField({
       <div className="flex items-center gap-3">
         <OrganizationLogo logoUrl={url} size="lg" />
         <div className="flex flex-wrap gap-2">
+          <input
+            id={id}
+            type="file"
+            accept={LOGO_TYPES.join(',')}
+            className="peer sr-only"
+            onChange={(event) => {
+              onPick(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
           <Button asChild variant="outline" size="sm">
-            <label htmlFor={id} className="cursor-pointer">
+            <label
+              htmlFor={id}
+              className="cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+            >
               파일 고르기
             </label>
           </Button>
@@ -52,16 +65,6 @@ export function LogoField({
             )
           )}
         </div>
-        <input
-          id={id}
-          type="file"
-          accept={LOGO_TYPES.join(',')}
-          className="sr-only"
-          onChange={(event) => {
-            onPick(event.target.files?.[0]);
-            event.target.value = '';
-          }}
-        />
       </div>
       {inheriting && (
         <Text variant="caption" tone="muted" className="px-4">

@@ -1,5 +1,3 @@
-'use client';
-
 import { useState } from 'react';
 import {
   Button,
@@ -81,7 +79,16 @@ export function ParentPicker({
         ) : error ? (
           <LoadError message={error} onRetry={onRetry} />
         ) : (
-          <Command filter={containsName} className="max-h-72">
+          <Command
+            filter={containsName}
+            className="max-h-72"
+            onKeyDown={(event) => {
+              // Esc는 목록만 접는다(시트 전체가 닫혀 입력을 잃지 않게)
+              if (event.key !== 'Escape') return;
+              event.stopPropagation();
+              setOpen(false);
+            }}
+          >
             <CommandInput
               autoFocus
               placeholder="상위 조직 이름"
@@ -98,7 +105,12 @@ export function ParentPicker({
                   <span className="min-w-0 flex-1 truncate">
                     없음 (최상위 조직)
                   </span>
-                  {selected === null && <Icon name="check" size={16} />}
+                  {selected === null && (
+                    <>
+                      <Icon name="check" size={16} />
+                      <span className="sr-only">(고름)</span>
+                    </>
+                  )}
                 </CommandItem>
                 {items
                   ?.filter((item) => item.id !== excludeId)
