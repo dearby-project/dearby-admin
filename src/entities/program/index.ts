@@ -1,11 +1,7 @@
 export {
   createProgram,
   deleteProgram,
-  PROGRAM_DETAIL_KEY,
-  PROGRAM_LIST_KEY,
-  PROGRAMS_KEY,
   setProgramHidden,
-  TAGS_KEY,
   updateProgram,
   useProgram,
   usePrograms,
@@ -28,12 +24,9 @@ export {
 } from './lib/kinds';
 export type {
   Program,
-  ProgramHost,
-  ProgramImage,
   ProgramImageInput,
   ProgramInput,
   ProgramKind,
-  ProgramOrganization,
   ProgramPage,
   ProgramVisibility,
   Tag,
