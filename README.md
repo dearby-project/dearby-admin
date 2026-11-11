@@ -72,13 +72,14 @@ npm run dev                   # http://localhost:3001
 src/
   app/        Next 경로만(레이아웃 · 페이지 · 공급자 · 로그인 BFF). 운영자 화면은 (admin) 묶음 아래
   views/      화면(FSD의 pages 계층, Next의 pages와 겹치지 않게 views)
-  views/      job-categories · unverified-organizations · discord-callback
+  views/      job-categories · organizations · organization-detail · unverified-organizations · discord-callback
   widgets/    admin-shell: 왼쪽 메뉴와 내용 칸
   features/   auth: 로그인 버튼 · 디스코드 콜백 · 운영자 판정(AdminGate) · 로그아웃,
               edit-job-category: 직무 분류 만들기 · 고치기 시트와 지우기,
+              edit-organization: 조직 만들기 · 고치기 시트(이름 · 상위 조직 · 로고 업로드 · 브랜드 색 · 첫 글자),
               review-organization: 미확인 조직 확인하기 · 합치기 시트 · 지우기
   entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me),
-              job-category: 나무 API · 펼치기 · 순서, organization: 미확인 목록 · 합칠 대상 · 상세 · 쓰기 API
+              job-category: 나무 API · 펼치기 · 순서, organization: 목록 · 하위 목록 · 미확인 목록 · 합칠 대상 · 상위 조직 후보 · 상세 · 쓰기 · 로고 업로드 API
   shared/     api: fetch 감싼 함수 · 오류 문장, lib: PKCE · GIS · 화면 모드,
               ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 불러오기
 ```
@@ -93,7 +94,7 @@ src/
 ### 화면 틀
 
 - 넓은 화면 중심입니다(`widgets/admin-shell`). 왼쪽 메뉴(220, 화면 높이에 붙어 있음) · 오른쪽 내용(최대 1200). 768보다 좁으면 메뉴가 위로 올라가 가로로 넘깁니다. 맨 앞에 키보드용 "본문으로 건너뛰기"가 있습니다.
-- 메뉴: 조직 · 프로그램 · 활동 · 직무 분류 · 승인 · 신고 · 문의 · 필터 구성. 화면이 있는 직무 분류(`/job-categories`)와 조직(`/organizations/unverified`, 미확인 조직)만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
+- 메뉴: 조직 · 프로그램 · 활동 · 직무 분류 · 승인 · 신고 · 문의 · 필터 구성. 화면이 있는 직무 분류(`/job-categories`)와 조직(`/organizations`)만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
 - 화면마다 맨 위에 `PageHeader`(h1과 화면 액션)를 둡니다. 시트 · 대화상자는 연 버튼(Radix Trigger)으로 초점을 돌리고, 그 버튼이 사라졌으면(지움 · 합침) 화면 제목으로 옮깁니다(`restoreFocus`).
 - 첫 화면(`/`)은 아직 따로 없어 직무 분류로 보냅니다.
 
@@ -109,9 +110,20 @@ src/
 - 안내: 409 `JOB_CATEGORY_NAME_TAKEN` "같은 부모 아래에 같은 한국어 이름이 있어요", `HAS_CHILDREN` "아래 분류가 있어 지울 수 없어요…", `JOB_CATEGORY_IN_USE` "현직업이나 희망 직무로 고른 사람이 있어 지울 수 없어요". 400(형식 · 없는 부모 · 순환)은 서버 안내(예: "자기 자신이나 그 아래 분류를 부모로 고를 수 없습니다")를 그대로 보이고, 400 · 404면 나무가 바뀌었을 수 있어 목록을 다시 불러옵니다.
 - 순서를 끌어 옮기기 · 위아래 버튼은 두지 않았습니다(순서 칸 하나로 고친다).
 
+## 조직 관리
+
+`/organizations`(메뉴 "조직"), `/organizations/{id}`. 서버 [조직 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/organization.md)와 [업로드 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/uploads.md)를 씁니다(`entities/organization`, `features/edit-organization`, `views/organizations` · `views/organization-detail`).
+
+- 목록: 확인된 조직을 이름 순으로 50개씩(`GET /v1/organizations`). 이름 거르기는 서버에 이름 검색이 없어 받은 쪽 안에서만 합니다(다른 쪽은 쪽을 넘겨야 보입니다). 줄을 누르면 상세, 줄 끝에 지우기. 화면 머리에 만들기와 미확인 조직 링크.
+- 상세: 상위 조직 경로(눌러 이동), 확인 여부, 상위 조직 · 로고 · 브랜드 색 · 첫 글자, 하위 조직 표(20개씩 쪽 넘김)와 "하위 조직 만들기"(상위 조직이 채워진 만들기 시트). 미확인 조직이면 확인하기 · 합치기를 함께 두고 하위 조직은 없습니다. 지우거나 합치면 목록으로 돌아갑니다.
+- 만들기 · 고치기: 이름 · 상위 조직 · 로고 · 브랜드 색(`#RRGGBB`) · 첫 글자. 계약에 없는 칸(소개 등)은 두지 않습니다. 서버 조직 데이터 이슈(종류 · 식별 번호 · 주소 · 연도 표시 · 이름 검색)가 병합되면 그 칸을 더합니다.
+  - 상위 조직: 확인된 조직만 후보(전체를 받아 이름으로 거릅니다, 1000개 상한). 자기 자신은 뺍니다. 하위 조직을 상위로 고르는 것은 서버가 400으로 막고 그 안내를 보입니다.
+  - 로고: 파일(png · jpeg · webp, 2MB)을 고르면 저장할 때 `POST /v1/uploads` → 저장소로 `PUT` → `logoUploadId`로 보냅니다(`logoUrl`과 함께 보내지 않음). 고르지 않으면 저장된 `logoUrl`을 그대로 다시 보내고, 상위 조직 로고를 이어 쓰는 조직(`logoInherited`)은 `null`을 보내 계속 이어 씁니다. 서버에 저장소 설정이 없으면(503 `STORAGE_DISABLED`) "지금은 로고를 올릴 수 없어요"입니다. 로고가 없으면 첫 글자 대신 조직 아이콘을 보입니다.
+- 지우기: 확인 대화상자. 하위 조직(`HAS_CHILDREN`) · 프로그램(`HAS_PROGRAMS`) · 현직업(`HAS_CURRENT_JOBS`)이 있으면 서버가 409로 막고 이유를 보입니다.
+
 ## 미확인 조직
 
-`/organizations/unverified`(메뉴 "조직"). 서버 [조직 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/organization.md) "미확인 조직"의 운영자 보기 · 확인 · 합치기를 씁니다(`entities/organization`, `features/review-organization`, `views/unverified-organizations`). 확인된 조직의 만들기 · 고치기 화면은 아직 없습니다.
+`/organizations/unverified`(메뉴 "조직"). 서버 [조직 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/organization.md) "미확인 조직"의 운영자 보기 · 확인 · 합치기를 씁니다(`entities/organization`, `features/review-organization`, `views/unverified-organizations`). 확인된 조직의 만들기 · 고치기는 위 "조직 관리"에 있고, 이 목록의 조직 이름은 그 상세로 이어집니다.
 
 - 목록: `GET /v1/organizations?verified=false`를 이름 순으로 50개씩 보이고 화면 머리에 전체 수, 아래에 이전 · 다음을 둡니다. 처리해서 마지막 쪽이 비면 남은 마지막 쪽을 보입니다. 다른 쪽을 받는 동안은 앞 쪽을 보이며 불러오는 중으로 알리고, 끝 쪽의 이전 · 다음은 `disabled` 대신 `aria-disabled`로 막아, 누른 버튼에 초점이 그대로 남습니다.
 - 확인하기: `PATCH /v1/organizations/{id} {"verified": true}`. 되돌리지 않으므로(확인하면 공개 목록에 나온다) 확인 대화상자로 한 번 묻습니다.

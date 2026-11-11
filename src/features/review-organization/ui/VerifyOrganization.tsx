@@ -4,9 +4,9 @@ import { useState, type ReactNode } from 'react';
 import {
   verifyOrganization,
   type OrganizationSummary,
+  organizationErrorMessage,
 } from '@/entities/organization';
 import { ConfirmDialog } from '@/shared/ui';
-import { organizationErrorMessage } from '../model/errors';
 import { useOrganizationAction } from '../model/action';
 
 /** 확인하기(PATCH {verified: true}). 확인하면 공개 목록에 나오고 되돌리지 않으므로 한 번 묻는다 */

@@ -27,7 +27,7 @@ const NAV: readonly NavItem[] = [
   {
     label: '조직',
     icon: 'group',
-    href: '/organizations/unverified',
+    href: '/organizations',
     section: '/organizations',
   },
   { label: '프로그램', icon: 'books' },

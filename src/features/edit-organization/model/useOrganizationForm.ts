@@ -1,0 +1,180 @@
+import { useEffect, useRef, useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { toast } from '@dearby/design-system';
+import {
+  createOrganization,
+  LOGO_MAX_BYTES,
+  LOGO_TYPES,
+  updateOrganization,
+  uploadOrganizationLogo,
+  useParentCandidates,
+  useRefreshOrganizations,
+  type Organization,
+  type OrganizationInput,
+  type OrganizationSummary,
+} from '@/entities/organization';
+import { ApiError, isStaleError } from '@/shared/api';
+
+const NAME_MAX = 100;
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** 로고 칸의 선택: 지금 로고 그대로 · 지우기 · 새 파일 */
+export type LogoChoice =
+  | { kind: 'keep' }
+  | { kind: 'clear' }
+  | { kind: 'file'; file: File; preview: string };
+
+/**
+ * 조직 만들기 · 고치기 폼의 상태와 저장. editing을 주면 고치기(전체 바꾸기), 아니면 만들기(parent는 처음 고른 상위 조직).
+ * 저장 본문 규칙(서버 조직 API): 로고를 새로 올릴 때는 logoUrl 없이 logoUploadId만, 그대로 둘 때는 저장된 logoUrl을 다시 보내고
+ * 상위 조직의 로고를 이어 쓰던 조직(logoInherited)은 null을 보내 계속 이어 쓰게 한다
+ */
+export function useOrganizationForm({
+  editing,
+  parent: initialParent,
+  onDone,
+}: {
+  editing?: Organization;
+  parent?: OrganizationSummary | null;
+  onDone: () => void;
+}) {
+  const [name, setName] = useState(editing?.name ?? '');
+  const [initial, setInitial] = useState(
+    // 첫 글자는 서버가 이름에서 채운 값이 올 수 있어, 이름의 첫 글자와 같으면 비워 둔다(비우면 서버가 다시 채운다)
+    editing && editing.initial !== Array.from(editing.name)[0]
+      ? editing.initial
+      : '',
+  );
+  const [brandColor, setBrandColor] = useState(editing?.brandColor ?? '');
+  const [parent, setParent] = useState<OrganizationSummary | null>(
+    editing ? (editing.ancestors.at(-1) ?? null) : (initialParent ?? null),
+  );
+  const [logo, setLogo] = useState<LogoChoice>({ kind: 'keep' });
+  const [fileError, setFileError] = useState<string | null>(null);
+  // 올린 로고의 업로드 id: 저장이 다른 칸 오류로 실패해도 같은 파일이면 다시 올리지 않는다
+  const uploaded = useRef<{ file: File; id: string } | null>(null);
+
+  // 미리 보기 주소는 바꾸거나 닫을 때 반드시 풀어 준다
+  const previewRef = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    },
+    [],
+  );
+  const choose = (next: LogoChoice) => {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    previewRef.current = next.kind === 'file' ? next.preview : null;
+    setLogo(next);
+  };
+
+  const candidates = useParentCandidates();
+  // 고치다 404면 그 조직은 이미 없다: 뒤의 상세가 오류 화면으로 바뀌지 않게 상세를 다시 받지 않는다
+  const refresh = useRefreshOrganizations();
+  const refreshExceptSelf = useRefreshOrganizations(editing?.id);
+
+  const pickFile = (file: File | undefined) => {
+    if (!file) return;
+    if (!LOGO_TYPES.includes(file.type))
+      return setFileError('PNG, JPEG, WebP 파일만 올릴 수 있어요');
+    if (file.size > LOGO_MAX_BYTES)
+      return setFileError('2MB 이하의 파일만 올릴 수 있어요');
+    setFileError(null);
+    choose({ kind: 'file', file, preview: URL.createObjectURL(file) });
+  };
+  const keepLogo = () => {
+    setFileError(null);
+    choose({ kind: 'keep' });
+  };
+  const clearLogo = () => {
+    setFileError(null);
+    choose({ kind: 'clear' });
+  };
+
+  const shownLogoUrl =
+    logo.kind === 'file'
+      ? logo.preview
+      : logo.kind === 'clear'
+        ? null
+        : (editing?.logoUrl ?? null);
+  /** 지금 보이는 로고가 상위 조직의 것인지(저장한 로고가 아니다) */
+  const inheriting = logo.kind === 'keep' && (editing?.logoInherited ?? false);
+
+  const valid =
+    name.trim() !== '' &&
+    name.trim().length <= NAME_MAX &&
+    (brandColor === '' || HEX.test(brandColor));
+
+  const save = useMutation({
+    mutationFn: async () => {
+      let logoFields: Pick<OrganizationInput, 'logoUrl' | 'logoUploadId'>;
+      if (logo.kind === 'file') {
+        if (uploaded.current?.file !== logo.file)
+          uploaded.current = {
+            file: logo.file,
+            id: await uploadOrganizationLogo(logo.file),
+          };
+        // 업로드 id와 logoUrl은 함께 보내지 않는다
+        logoFields = { logoUploadId: uploaded.current.id };
+      } else if (logo.kind === 'clear' || editing?.logoInherited) {
+        logoFields = { logoUrl: null };
+      } else {
+        logoFields = { logoUrl: editing?.logoUrl ?? null };
+      }
+      const input = {
+        name: name.trim(),
+        parentId: parent?.id ?? null,
+        brandColor: brandColor === '' ? null : brandColor,
+        initial: initial.trim() === '' ? null : initial.trim(),
+        ...logoFields,
+      } satisfies OrganizationInput;
+      return editing
+        ? updateOrganization(editing.id, input)
+        : createOrganization(input);
+    },
+    onSuccess: async () => {
+      await refresh();
+      toast(editing ? '조직을 고쳤어요' : '조직을 만들었어요');
+      onDone();
+    },
+    onError: (error) => {
+      if (
+        error instanceof ApiError &&
+        (error.code === 'UPLOAD_NOT_FOUND' || error.code === 'UPLOAD_MISMATCH')
+      )
+        uploaded.current = null;
+      if (isStaleError(error)) void refreshExceptSelf();
+    },
+  });
+
+  return {
+    editing: Boolean(editing),
+    name,
+    setName,
+    nameMax: NAME_MAX,
+    initial,
+    setInitial,
+    brandColor,
+    setBrandColor,
+    parent,
+    setParent,
+    candidates,
+    logo: {
+      url: shownLogoUrl,
+      inheriting,
+      hasFile: logo.kind === 'file',
+      clearable: shownLogoUrl !== null,
+      error: fileError,
+      pick: pickFile,
+      keep: keepLogo,
+      clear: clearLogo,
+    },
+    valid,
+    save,
+    submit: () => {
+      if (valid && !save.isPending) save.mutate();
+    },
+  };
+}
+
+export type OrganizationForm = ReturnType<typeof useOrganizationForm>;
