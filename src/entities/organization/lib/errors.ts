@@ -9,6 +9,8 @@ const MESSAGES: Record<string, string> = {
     '하위 조직이 있어 지울 수 없어요. 하위 조직을 먼저 옮기거나 지워 주세요',
   HAS_PROGRAMS:
     '프로그램이 있어 지울 수 없어요. 프로그램을 다른 조직으로 옮기거나 지워 주세요',
+  IDENTIFIER_TAKEN:
+    '다른 조직이 이미 쓰는 식별 번호예요. 번호를 확인하거나 그 조직과 합쳐 주세요',
   STORAGE_DISABLED: '지금은 로고를 올릴 수 없어요',
   UPLOAD_RATE_LIMITED: '로고를 너무 자주 올렸어요. 잠시 뒤 다시 시도해 주세요',
   UPLOAD_NOT_FOUND: '올린 로고를 찾지 못했어요. 파일을 다시 골라 주세요',

@@ -11,6 +11,7 @@ import { organizationErrorMessage } from '@/entities/organization';
 import { errorMessage } from '@/shared/api';
 import type { OrganizationForm } from '../model/useOrganizationForm';
 import { LogoField } from './LogoField';
+import { DetailFields } from './DetailFields';
 import { ParentPicker } from './ParentPicker';
 
 /** 폼 칸: 이름 · 상위 조직 · 로고 · 브랜드 색 · 첫 글자. 상태와 저장은 form(model)에서 온다 */
@@ -58,8 +59,9 @@ export function OrganizationFields({
           id={`${id}-parent`}
           labelId={`${id}-parent-label`}
           selected={form.parent}
-          items={candidates.data?.items}
-          truncated={candidates.data?.truncated ?? false}
+          search={form.search}
+          onSearch={form.setSearch}
+          results={candidates.data}
           pending={candidates.isPending}
           error={
             candidates.isError
@@ -78,6 +80,7 @@ export function OrganizationFields({
         <LogoField
           id={`${id}-logo`}
           url={logo.url}
+          thumbnail={form.thumbnail}
           inheriting={logo.inheriting}
           hasFile={logo.hasFile}
           clearable={logo.clearable}
@@ -122,6 +125,15 @@ export function OrganizationFields({
           />
         </Field>
       </FieldGroup>
+      <DetailFields
+        draft={form.detail}
+        onChange={(patch) => form.setDetail({ ...form.detail, ...patch })}
+      />
+      {form.detailProblem && (
+        <Text variant="caption" tone="destructive" role="alert">
+          {form.detailProblem}
+        </Text>
+      )}
       {save.isError && (
         <Text variant="caption" tone="destructive" role="alert">
           {organizationErrorMessage(

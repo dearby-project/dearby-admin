@@ -6,7 +6,7 @@ import {
 import { authorizedFetch } from '@/entities/session';
 import type { Program, ProgramInput, ProgramPage, Tag } from '../model/types';
 
-// 서버 프로그램 API(docs/api/program.md). 목록 · 조회는 공개이고 쓰기 · 숨기기는 ADMIN이다.
+// 서버 프로그램 API(docs/api/program.md). 운영자용 목록 조건 · 쓰기 · 숨기기는 ADMIN이다.
 // 운영자 토큰이면 한 건 조회는 숨긴 · 링크 전용 프로그램도 열린다
 
 /** 프로그램 쿼리 키의 뿌리 */
@@ -23,15 +23,36 @@ const MAX_SIZE = 100;
 /** 태그 사전에서 불러오는 쪽 수 상한 */
 const MAX_TAG_PAGES = 10;
 
+/** 여는 쪽 거르기(없으면 모두) */
+export type ProgramHostFilter = 'ORGANIZATION' | 'USER' | null;
+
 /**
- * 프로그램 한 쪽(이름 순, page는 0부터). 지금은 공개 목록이라 숨긴 · 링크 전용 · 연 사람이 탈퇴한 프로그램은 빠진다
- * (운영자용 조건은 서버 #182)
+ * 운영자용 프로그램 한 쪽(이름 순, page는 0부터, 서버 프로그램 API "운영자용 목록"): 숨긴 · 링크 전용 · 연 사람이 탈퇴한 프로그램까지 모두.
+ * q는 이름 검색(100자까지), host는 여는 쪽 거르기. 조건을 보내므로 ADMIN 토큰이어야 한다
  */
-export function usePrograms(page: number, size: number) {
+export function usePrograms({
+  page,
+  size,
+  q,
+  host,
+}: {
+  page: number;
+  size: number;
+  q: string;
+  host: ProgramHostFilter;
+}) {
+  const query = q.trim();
+  const params = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+    includeHidden: 'true',
+    includeLinkOnly: 'true',
+  });
+  if (query) params.set('q', query);
+  if (host) params.set('host', host);
   return useQuery({
-    queryKey: [...PROGRAM_LIST_KEY, page, size],
-    queryFn: () =>
-      authorizedFetch<ProgramPage>(`/v1/programs?page=${page}&size=${size}`),
+    queryKey: [...PROGRAM_LIST_KEY, page, size, query, host],
+    queryFn: () => authorizedFetch<ProgramPage>(`/v1/programs?${params}`),
     placeholderData: keepPreviousData,
   });
 }

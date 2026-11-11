@@ -1,3 +1,5 @@
+import type { OrganizationKind } from '@/entities/organization';
+
 /** 종류(서버 프로그램 API "종류"). 모르는 값이 올 수 있어 화면은 글자로 넘어간다 */
 export type ProgramKind =
   | 'BOOTCAMP'
@@ -32,8 +34,8 @@ export type ProgramOrganization = {
   logoUrl: string | null;
   brandColor: string | null;
   initial: string;
-  kind?: string | null;
-  homepageDomain?: string | null;
+  kind: OrganizationKind | null;
+  homepageDomain: string | null;
   ancestors: { id: string; name: string }[];
 };
 
