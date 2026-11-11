@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { Button, Text } from '@dearby/design-system';
 import { LOGO_TYPES, OrganizationLogo } from '@/entities/organization';
 
@@ -5,6 +6,7 @@ import { LOGO_TYPES, OrganizationLogo } from '@/entities/organization';
 export function LogoField({
   id,
   url,
+  thumbnail,
   inheriting,
   hasFile,
   clearable,
@@ -15,6 +17,8 @@ export function LogoField({
 }: {
   id: string;
   url: string | null;
+  /** 로고가 없을 때 보일 썸네일 칸(종류 · 도메인 · 첫 글자 · 색) */
+  thumbnail: Omit<ComponentProps<typeof OrganizationLogo>, 'logoUrl' | 'size'>;
   inheriting: boolean;
   hasFile: boolean;
   clearable: boolean;
@@ -26,7 +30,7 @@ export function LogoField({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
-        <OrganizationLogo logoUrl={url} size="lg" />
+        <OrganizationLogo {...thumbnail} logoUrl={url} size="lg" />
         <div className="flex flex-wrap gap-2">
           <input
             id={id}
