@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { Button, Text, Wordmark } from '@dearby/design-system';
 import { isAdmin, signOut, useMe, useSession } from '@/entities/session';
-import { errorMessage } from '@/shared/api';
+import { ApiError, errorMessage } from '@/shared/api';
 import { LoadingRegion } from '@/shared/ui';
 import { LoginOptions } from './LoginOptions';
 
@@ -29,7 +29,10 @@ export function AdminGate({ children }: { children: ReactNode }) {
         {null}
       </LoadingRegion>
     );
-  if (me.isError)
+  // 운영자 역할만 있고 USER 역할이 없는 계정은 /v1/users/me가 403이다. 운영자 화면을 쓸 수 없으니 막힌 화면과 같다
+  const forbidden = me.error instanceof ApiError && me.error.status === 403;
+  // 다시 읽다 실패한 것(창으로 돌아왔을 때 연결 실패 등)은 앞서 받은 역할로 화면을 그대로 둔다. 열려 있는 시트의 입력이 사라지지 않게
+  if (me.isError && me.data === undefined && !forbidden)
     return (
       <GateScreen title="계정을 확인하지 못했어요">
         <Text variant="body" tone="muted" className="text-center">
@@ -41,7 +44,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
         <SignOutButton />
       </GateScreen>
     );
-  if (!isAdmin(me.data))
+  if (forbidden || !me.data || !isAdmin(me.data))
     return (
       <GateScreen title="운영자만 들어올 수 있어요">
         <Text variant="body" tone="muted" className="text-center">

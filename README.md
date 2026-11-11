@@ -33,7 +33,7 @@ npm run dev                   # http://localhost:3001
 | 이름 | 기본값 | 설명 |
 | --- | --- | --- |
 | `API_ORIGIN` | `http://localhost:8080` | API 서버 주소(`/v1` 앞까지). 웹과 같은 서버 |
-| `ADMIN_ORIGIN` | `http://localhost:3001` | 이 어드민의 주소(스킴 · 호스트 · 포트, 끝 `/` 없이). 로그인 경로(`/api/auth`)는 `Origin`이 이 값과 글자 그대로 같은 요청만 받는다 |
+| `ADMIN_ORIGIN` | 개발 `http://localhost:3001`, 운영 빌드는 없음 | 이 어드민의 주소(스킴 · 호스트 · 포트). 로그인 경로(`/api/auth`)는 `Origin`이 이 값(URL로 맞춘 origin)과 같은 요청만 받는다. 운영 빌드에서 비어 있으면 로그인 · refresh · 로그아웃이 모두 403이고 서버 로그에 남는다 |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | 없음 | 구글 웹 OAuth 클라이언트 id(공개 값, 웹과 같은 클라이언트). 비우면 구글 버튼을 숨긴다 |
 | `NEXT_PUBLIC_APPLE_SERVICES_ID` | 없음 | 애플 Services ID(공개 값, 웹과 같은 값). 비우면 애플 버튼을 숨긴다 |
 | `NEXT_PUBLIC_DISCORD_CLIENT_ID` | 없음 | 디스코드 앱 Client ID(공개 값, 웹과 같은 앱). 비우면 디스코드 버튼을 숨긴다 |
@@ -62,8 +62,8 @@ npm run dev                   # http://localhost:3001
 
 - 운영자 화면은 모두 `src/app/(admin)` 아래이고 그 레이아웃이 `AdminGate`(`features/auth`)로 감쌉니다. 로그인 콜백(`/auth/discord/callback`)과 BFF만 이 밖에 있습니다.
 - 로그인하지 않았으면 로그인 버튼만 그립니다. 로그인했으면 `GET /v1/users/me`의 `roles`(토큰이 아니라 지금 DB의 역할)에 `ADMIN`이 있을 때만 셸과 화면을 그리고, 없으면 "운영자만 들어올 수 있어요"와 로그아웃만 그립니다. 판정이 끝나기 전에는 화면을 그리지 않아 화면의 API 요청도 나가지 않습니다.
-- 이 판정은 화면 편의입니다. 화면 코드(자바스크립트)는 누구나 받을 수 있고, `/v1/*` rewrites는 웹처럼 서버 API를 그대로 넘깁니다. 운영자만 볼 데이터와 쓰기는 서버가 ADMIN으로 막습니다(401 · 403). 판정 뒤 화면이 받은 403은 "운영자 권한을 확인하지 못했어요"로 알립니다.
-- 역할은 1분이 지난 뒤 창으로 돌아올 때 다시 읽어, 그 사이 ADMIN이 빠졌으면 화면을 닫습니다. 로그인한 사용자가 바뀌면(로그아웃 · 다른 계정) 불러온 데이터를 모두 버립니다.
+- 이 판정은 화면 편의입니다. 화면 코드(자바스크립트)는 누구나 받을 수 있고, `/v1/*` rewrites는 웹처럼 서버 API를 그대로 넘깁니다. 운영자만 볼 데이터와 쓰기는 서버가 ADMIN으로 막습니다(401 · 403). 판정 뒤 화면이 받은 403은 "권한을 확인하지 못했어요. 새로 고친 뒤 다시 시도해 주세요"로 알립니다(역할을 받은 직후 토큰에 아직 ADMIN이 없을 때 등). `(admin)` 아래 서버 컴포넌트는 데이터를 받지 않습니다(그린 결과가 판정 전에 누구에게나 내려간다).
+- 역할은 1분이 지난 뒤 창으로 돌아올 때 다시 읽어, 그 사이 ADMIN이 빠졌으면 화면을 닫습니다. 다시 읽다 연결 실패 · 5xx면 앞서 받은 역할로 화면을 그대로 둡니다(열린 시트의 입력을 지키려고). USER 역할 없이 ADMIN만 있는 계정은 `/v1/users/me`가 403이라 막힌 화면입니다. 로그인한 사용자가 바뀌면(로그아웃 · 다른 계정) 불러온 데이터를 모두 버립니다.
 - 운영자 지정은 서버 DB에서 합니다(서버 조직 API "공통": `insert into user_roles (user_id, role) values ('<사용자 id>', 'ADMIN');`). `USER` 역할도 있어야 합니다(`GET /v1/users/me`가 USER로 막혀 있다). access token의 역할은 발급할 때 넣으므로 지정한 뒤 어드민을 새로 고쳐야(refresh) 쓰기가 됩니다.
 
 ## 구조(FSD)
@@ -113,3 +113,30 @@ src/
   - 서버에 조직 이름 검색이 없어 시트를 열 때 확인된 조직과 미확인 조직을 100개씩 끝까지(종류마다 10쪽, 1000개까지) 받아 브라우저에서 거릅니다(이름에 넣은 글자가 들어 있으면 남김, 대소문자 무시). 더 많으면 "앞의 1000개까지만 불러왔어요"를 알립니다. 조직이 많아지면 서버 이름 검색이 필요합니다.
 - 지우기: 확인 대화상자(빨강 채움)로 묻고 `DELETE /v1/organizations/{id}`. 현직업으로 고른 사람이 있으면 409 `HAS_CURRENT_JOBS` "현직업으로 고른 사람이 있어 지울 수 없어요. 다른 조직으로 합쳐 주세요"입니다.
 - 400(확인된 원본 · 없는 대상 · 같은 조직)은 서버 안내를 그대로, 404는 "이미 처리된 조직이에요"이고, 둘 다 다른 운영자가 먼저 처리했을 수 있어 목록을 다시 불러옵니다. 성공하면 토스트로 알리고 목록을 다시 불러옵니다.
+
+## 배포 전에 할 일
+
+설정은 사용자가 합니다. 아래가 빠지면 어드민 주소에서 로그인이 실패합니다(`<어드민>`은 예: `https://admin.dearby.wid.io.kr`, 끝 `/` 없이).
+
+| 할 곳 | 할 일 |
+| --- | --- |
+| Vercel | 이 저장소로 프로젝트를 만들고 도메인을 붙인다. 환경 변수 `API_ORIGIN`(서버 주소, 빌드할 때 필요) · `ADMIN_ORIGIN`(`<어드민>`, 없으면 로그인이 모두 막힌다) · `NEXT_PUBLIC_GOOGLE_CLIENT_ID` · `NEXT_PUBLIC_APPLE_SERVICES_ID` · `NEXT_PUBLIC_DISCORD_CLIENT_ID`(웹과 같은 값). 지역은 `vercel.json`이 서울(`icn1`)로 정한다 |
+| 구글 | Google Cloud 콘솔 › 사용자 인증 정보 › 웹과 같은 OAuth 클라이언트 › 승인된 JavaScript 원본에 `<어드민>`(로컬은 `http://localhost:3001`). 서버 `GOOGLE_CLIENT_IDS`는 같은 클라이언트라 그대로 |
+| 애플 | Apple Developer › Services ID(웹과 같은 것) › Sign in with Apple › Domains에 어드민 도메인, Return URLs에 `<어드민>/`(끝 `/` 포함, https만). 서버 `APPLE_REDIRECT_URIS`에도 같은 `<어드민>/`를 쉼표로 더한다(없으면 애플 로그인이 400) |
+| 디스코드 | 개발자 포털 › 웹과 같은 앱 › OAuth2 › Redirects에 `<어드민>/auth/discord/callback`(로컬은 `http://localhost:3001/auth/discord/callback`). 서버 `DISCORD_REDIRECT_URIS`에도 글자 그대로 더한다(없으면 400) |
+| 서버 DB | 운영자 계정에 `ADMIN` 역할을 넣는다(위 "운영자 판정"). 넣은 뒤 어드민을 새로 고친다 |
+| GitHub Actions | 이 저장소 전용 자체 호스트 러너를 `dearby-admin` 라벨로 등록한다(웹 러너와 같은 방식). 없으면 CI가 대기한다 |
+
+- 서버에는 CORS 허용 주소가 따로 없습니다. 브라우저는 어드민 주소의 `/v1`(rewrites)만 부릅니다.
+- 미리 보기 배포 주소는 `ADMIN_ORIGIN` · 제공자 등록과 달라 로그인할 수 없습니다.
+
+## 로컬 확인
+
+서버는 [dearby-server](https://github.com/fixabley/dearby-server) README "로컬 실행"대로 띄우되, 다른 세션과 겹치지 않게 compose 프로젝트 이름(`-p`)과 포트(`TEST_DB_PORT` · `DB_PORT` · `SERVER_PORT`)를 따로 잡습니다. 어드민은 `API_ORIGIN=<서버> ADMIN_ORIGIN=http://localhost:<포트> npx next dev -p <포트>`로 환경 변수만 넘깁니다.
+
+로컬에는 로그인 제공자 설정이 없어 버튼이 모두 숨으므로(웹 README의 로컬 방법과 같이) 로그인은 쿠키로 합니다.
+
+1. 로컬 DB에 사용자(`users`), 역할(`user_roles`: 운영자는 `USER` · `ADMIN`, 일반 사용자는 `USER`), refresh token 행(`refresh_tokens`: `token_hash`는 무작위 값의 SHA-256 hex, `expires_at`, `created_at`)을 넣습니다.
+2. 임시 프로필의 헤드리스 Chrome에 그 원래 값을 쿠키 `dearby_admin_refresh`(domain `localhost`, path `/api/auth`, httpOnly)로 넣고 어드민을 엽니다. refresh token은 쓸 때마다 바뀌니 실행마다 새 행을 넣습니다.
+3. 운영자와 일반 사용자 둘 다 봅니다. 일반 사용자는 "운영자만 들어올 수 있어요"이고 운영자 API(`/v1/organizations?verified=false` 등)를 부르지 않아야 합니다.
+4. 끝나면 띄운 것은 포트 → PID → 작업 폴더를 확인해 그 PID만 내리고 compose도 내립니다.

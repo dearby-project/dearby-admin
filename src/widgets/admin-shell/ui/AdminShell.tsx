@@ -96,7 +96,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 ) : (
                   // 아직 화면이 없는 메뉴: 누를 수 없고 Tab으로도 가지 않는다. 화면 읽기에는 "준비 중"을 함께 읽힌다
                   <span
-                    aria-disabled="true"
                     className={cn(
                       row,
                       'flex items-center font-semibold text-muted-foreground opacity-45',

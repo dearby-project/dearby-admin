@@ -4,3 +4,14 @@
 
 /* Tailwind는 node_modules를 스스로 읽지 않으니 디자인 시스템 컴포넌트의 클래스 이름을 여기서 찾게 한다 */
 @source "../../node_modules/@dearby/design-system/dist";
+
+/*
+ * 전환은 0.3초 안에 끝낸다. 디자인 시스템 부품(대화상자 열기 0.3 · 닫기 0.15, 고르기 0.2, 버튼 0.15)은 이미 그 안이고,
+ * 토스트(디자인 시스템 Toaster가 쓰는 sonner)만 나타남 · 쌓임 · 사라짐이 0.4 · 0.5초라 길이만 줄인다.
+ * sonner의 규칙이 속성 선택자를 여럿 겹쳐 써서 !important로 덮는다. 동작 줄이기면 sonner가 전환을 끈다(transition: none)
+ */
+[data-sonner-toaster],
+[data-sonner-toaster] [data-sonner-toast],
+[data-sonner-toaster] [data-sonner-toast] > * {
+  transition-duration: 0.3s !important;
+}

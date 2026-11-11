@@ -55,11 +55,11 @@ export function apiPost<T>(path: ApiPath, body?: unknown): Promise<T> {
 
 /**
  * 화면에 보일 오류 문장: 서버가 준 안내(detail)가 있으면 그것, 없으면(연결 실패 등) fallback.
- * 403은 운영자 역할이 토큰에 없는 것이다(역할을 받은 뒤 새로 고치지 않았거나 역할이 빠졌다)
+ * 403의 서버 안내는 사용자용 문장이 아니라 바꾼다(역할을 받은 뒤 새로 고치지 않아 토큰에 역할이 없을 때 등)
  */
 export function errorMessage(error: unknown, fallback: string) {
   if (!(error instanceof ApiError)) return fallback;
   if (error.status === 403)
-    return '운영자 권한을 확인하지 못했어요. 새로 고친 뒤 다시 시도해 주세요';
+    return '권한을 확인하지 못했어요. 새로 고친 뒤 다시 시도해 주세요';
   return error.detail || fallback;
 }

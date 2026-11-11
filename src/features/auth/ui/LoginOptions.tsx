@@ -123,7 +123,15 @@ export function LoginOptions() {
 
   return (
     <div className="flex flex-col gap-3" aria-busy={busy}>
-      {shown.map((p) => buttons[p])}
+      {/* 로그인하는 동안은 버튼을 다시 누를 수 없다(회사 스크립트가 그린 애플 · 구글 버튼은 disabled를 받지 않아 칸째 막는다) */}
+      <div
+        inert={busy}
+        className={
+          busy ? 'flex flex-col gap-3 opacity-60' : 'flex flex-col gap-3'
+        }
+      >
+        {shown.map((p) => buttons[p])}
+      </div>
       {shown.length === 0 && !error && (
         <Text variant="body" tone="muted" className="text-center">
           지금은 로그인할 수 없어요
