@@ -30,7 +30,7 @@ npm run dev                   # http://localhost:3001
 
 공개 값(`NEXT_PUBLIC_`)은 저장소 루트의 `.env`에 커밋해 두었습니다(#10). 새 공개 값이 생기면 이 파일을 고치는 PR로 운영까지 갑니다. 로컬에서 바꾸거나 비울 값(`API_ORIGIN` · `ADMIN_ORIGIN` 등)은 `.env.local`에 적습니다. `.env.local`과 Vercel 환경 변수가 `.env`보다 앞서고, `.env.local`은 커밋하지 않습니다. 비밀 값은 저장소에 두지 않습니다.
 
-| 이름 | 기본값 | 설명 |
+| 이름 | 값이 있는 곳 · 기본값 | 설명 |
 | --- | --- | --- |
 | `API_ORIGIN` | `http://localhost:8080` | API 서버 주소(`/v1` 앞까지). 웹과 같은 서버 |
 | `ADMIN_ORIGIN` | 개발 `http://localhost:3001`, 운영 빌드는 없음 | 이 어드민의 주소(스킴 · 호스트 · 포트). 로그인 경로(`/api/auth`)는 `Origin`이 이 값(URL로 맞춘 origin)과 같은 요청만 받는다. 운영 빌드에서 비었거나 주소 모양이 아니면 로그인 · refresh · 로그아웃이 모두 403이고 서버 로그에 남는다 |
