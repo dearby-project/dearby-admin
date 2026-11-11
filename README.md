@@ -34,6 +34,7 @@ npm run dev                   # http://localhost:3001
 | --- | --- | --- |
 | `API_ORIGIN` | `http://localhost:8080` | API 서버 주소(`/v1` 앞까지). 웹과 같은 서버 |
 | `ADMIN_ORIGIN` | 개발 `http://localhost:3001`, 운영 빌드는 없음 | 이 어드민의 주소(스킴 · 호스트 · 포트). 로그인 경로(`/api/auth`)는 `Origin`이 이 값(URL로 맞춘 origin)과 같은 요청만 받는다. 운영 빌드에서 비었거나 주소 모양이 아니면 로그인 · refresh · 로그아웃이 모두 403이고 서버 로그에 남는다 |
+| `NEXT_PUBLIC_WEB_ORIGIN` | 없음 | 웹 주소(끝 `/` 없이, 공개 값). 신고 목록에서 대상으로 가는 링크(프로필은 `/users/{핸들}`)에 쓴다. 비우면 링크 없이 이름만 보인다 |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | 없음 | 구글 웹 OAuth 클라이언트 id(공개 값, 웹과 같은 클라이언트). 비우면 구글 버튼을 숨긴다 |
 | `NEXT_PUBLIC_APPLE_SERVICES_ID` | 없음 | 애플 Services ID(공개 값, 웹과 같은 값). 비우면 애플 버튼을 숨긴다 |
 | `NEXT_PUBLIC_DISCORD_CLIENT_ID` | 없음 | 디스코드 앱 Client ID(공개 값, 웹과 같은 앱). 비우면 디스코드 버튼을 숨긴다 |
@@ -152,6 +153,16 @@ src/
 
 - 서버에는 CORS 허용 주소가 따로 없습니다. 브라우저는 어드민 주소의 `/v1`(rewrites)만 부릅니다.
 - 미리 보기 배포 주소는 `ADMIN_ORIGIN` · 제공자 등록과 달라 로그인할 수 없습니다.
+
+## 신고 · 문의
+
+서버 [신고 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/report.md) · [문의 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/inquiry.md)의 목록과 처리 표시(ADMIN만)를 씁니다.
+
+- `/reports`: 신고 대상 종류(`entities/report`의 `REPORT_DOMAINS`, 지금은 프로필 하나라 종류가 둘 이상일 때만 탭이 보인다) · 처리 상태(처리 전 · 처리함 · 기각 · 전체, 처음은 처리 전)로 거르고 최신순 50건씩 봅니다. 줄에는 대상(신고 시점의 이름, `NEXT_PUBLIC_WEB_ORIGIN`이 있으면 웹 프로필로 가는 새 탭 링크), 사유, 내용, 신고 시각이 있습니다. 대상이 이름을 바꿨거나 다른 사람이 그 이름을 쓸 수 있어 링크는 참고용입니다.
+- `/inquiries`: 처리 상태로 거르고 최신순 50건씩 봅니다. 줄에는 이메일, 로그인 사용자 표시, 내용, 받은 시각이 있고 `답장`은 `mailto:`로 메일 앱을 엽니다(제목 · 본문은 채우지 않는다).
+- 처리 표시(`features/mark-review`): `처리함` · `기각` 버튼. 처리 전으로는 되돌리지 못하고 처리함과 기각 사이는 고칠 수 있어, 현재 상태 버튼만 막습니다. 서버는 기록만 하며 메일을 보내거나 대상을 숨기지 않습니다.
+- 대상에 대한 조치(숨기기 · 이용 정지)는 서버에 API가 없어 두지 않았습니다.
+- 신고 내용 · 이메일은 화면에만 그립니다(주소 · 로그에 넣지 않는다).
 
 ## 로컬 확인
 
