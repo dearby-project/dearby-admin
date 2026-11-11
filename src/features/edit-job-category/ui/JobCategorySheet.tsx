@@ -26,8 +26,9 @@ import {
   type JobCategoryInput,
   type JobCategoryRow,
 } from '@/entities/job-category';
+import { isStaleError } from '@/shared/api';
 import { EditSheet } from '@/shared/ui';
-import { jobCategoryErrorMessage, staleTree } from '../model/errors';
+import { jobCategoryErrorMessage } from '../model/errors';
 
 // Radix Select는 빈 값을 받지 않아 맨 위 단계를 이 값으로 둔다
 const ROOT = 'root';
@@ -110,13 +111,13 @@ function JobCategoryForm({
       editing
         ? updateJobCategory(editing.node.id, input)
         : createJobCategory(input),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: JOB_CATEGORY_TREE_KEY });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: JOB_CATEGORY_TREE_KEY });
       toast(editing ? '직무 분류를 고쳤어요' : '직무 분류를 만들었어요');
       onDone();
     },
     onError: (error) => {
-      if (staleTree(error))
+      if (isStaleError(error))
         void queryClient.invalidateQueries({ queryKey: JOB_CATEGORY_TREE_KEY });
     },
   });

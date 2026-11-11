@@ -66,7 +66,7 @@ export const isAppleCancel = (code: string) =>
  */
 export const appleRedirectUri = () => `${location.origin}/`;
 
-/** 팝업 로그인 성공 자료를 서버 본문({idToken, nonce, code, displayName, redirectUri})으로 바꾼다. 로그인과 연결이 같은 본문이다 */
+/** 팝업 로그인 성공 자료를 서버 로그인 본문({idToken, nonce, code, displayName, redirectUri})으로 바꾼다 */
 export const appleCredential = (data: AppleSignInData, nonce: string) => ({
   idToken: data.authorization.id_token,
   nonce,

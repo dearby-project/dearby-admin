@@ -16,6 +16,7 @@ import {
 import {
   mergeOrganization,
   useMergeTargets,
+  useOrganization,
   type OrganizationSummary,
 } from '@/entities/organization';
 import { errorMessage } from '@/shared/api';
@@ -63,10 +64,12 @@ function MergeForm({
   organization: OrganizationSummary;
   onDone: () => void;
 }) {
-  const targets = useMergeTargets(true);
+  const targets = useMergeTargets();
   const [target, setTarget] = useState<OrganizationSummary | null>(null);
+  // 고른 대상의 상위 조직 경로(이름이 같은 확인된 조직을 가리려고). 받기 전에는 합치기를 누를 수 없다
+  const detail = useOrganization(target?.id ?? null);
   const merge = useOrganizationAction(
-    (into: OrganizationSummary) => mergeOrganization(organization.id, into.id),
+    () => mergeOrganization(organization.id, target!.id),
     '조직을 합쳤어요',
     onDone,
   );
@@ -101,6 +104,7 @@ function MergeForm({
         ) : (
           <Command filter={containsName} className="max-h-80">
             <CommandInput
+              autoFocus
               placeholder="대상 조직 이름"
               aria-label="대상 조직 찾기"
             />
@@ -144,7 +148,18 @@ function MergeForm({
         <DetailList
           items={[
             { label: '합칠 조직', value: organization.name },
-            { label: '대상', value: target.name },
+            {
+              label: '대상',
+              value: detail.data
+                ? `${[...detail.data.ancestors, detail.data]
+                    .map((item) => item.name)
+                    .join(
+                      ' › ',
+                    )} (${detail.data.verified ? '확인됨' : '미확인'})`
+                : detail.isError
+                  ? errorMessage(detail.error, '대상 조직을 불러오지 못했어요')
+                  : target.name,
+            },
           ]}
         />
       )}
@@ -165,8 +180,8 @@ function MergeForm({
         variant="destructive-fill"
         size="lg"
         block
-        disabled={!target || merge.isPending}
-        onClick={() => target && merge.mutate(target)}
+        disabled={!detail.isSuccess || merge.isPending}
+        onClick={() => merge.mutate()}
       >
         합치기
       </Button>

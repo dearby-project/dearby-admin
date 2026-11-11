@@ -1,12 +1,18 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { authorizedFetch } from '@/entities/session';
-import type { OrganizationPage, OrganizationSummary } from '../model/types';
+import type {
+  Organization,
+  OrganizationPage,
+  OrganizationSummary,
+} from '../model/types';
 
 // 서버 조직 API(docs/api/organization.md) 가운데 운영자의 미확인 조직 보기 · 확인 · 합치기 · 지우기.
 // 미확인 목록과 쓰기는 ADMIN만 된다. 확인된 조직 목록은 공개 조회다
 
-/** 조직 쿼리 키의 앞부분. 확인 · 합치기 · 지우기 뒤에 이 아래를 모두 다시 불러온다 */
-export const ORGANIZATIONS_KEY = ['organizations'] as const;
+/** 미확인 목록 쿼리 키의 앞부분(쪽마다 뒤에 붙는다). 확인 · 합치기 · 지우기 뒤에 다시 불러온다 */
+export const UNVERIFIED_KEY = ['organizations', 'unverified'] as const;
+/** 합칠 대상 후보 쿼리 키 */
+export const MERGE_TARGETS_KEY = ['organizations', 'merge-targets'] as const;
 
 /** 서버 size 상한 */
 const MAX_SIZE = 100;
@@ -19,7 +25,7 @@ const listPath = (verified: boolean, page: number, size: number) =>
 /** 미확인 조직 한 쪽(이름 순, page는 0부터) */
 export function useUnverifiedOrganizations(page: number, size: number) {
   return useQuery({
-    queryKey: [...ORGANIZATIONS_KEY, 'unverified', page, size],
+    queryKey: [...UNVERIFIED_KEY, page, size],
     queryFn: () =>
       authorizedFetch<OrganizationPage>(listPath(false, page, size)),
     placeholderData: keepPreviousData,
@@ -40,10 +46,13 @@ async function fetchAll(verified: boolean) {
   return { items, truncated: true };
 }
 
-/** 합칠 대상 후보: 확인된 조직과 미확인 조직 모두(서버 합치기는 대상의 확인 여부를 가리지 않는다). 열 때만 부른다 */
-export function useMergeTargets(enabled: boolean) {
+/**
+ * 합칠 대상 후보: 확인된 조직과 미확인 조직 모두(서버 합치기는 대상의 확인 여부를 가리지 않는다). 시트를 열 때 부른다.
+ * 쪽을 여럿 받으니 1분 동안은 다시 열어도 다시 받지 않는다
+ */
+export function useMergeTargets() {
   return useQuery({
-    queryKey: [...ORGANIZATIONS_KEY, 'merge-targets'],
+    queryKey: MERGE_TARGETS_KEY,
     queryFn: async () => {
       const [verified, unverified] = await Promise.all([
         fetchAll(true),
@@ -51,7 +60,19 @@ export function useMergeTargets(enabled: boolean) {
       ]);
       return { verified, unverified };
     },
-    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/**
+ * 조직 하나(GET /v1/organizations/{id}, 운영자 토큰이면 미확인 조직도). 합칠 대상을 고른 뒤 상위 조직 경로를 보이려고 부른다:
+ * 확인된 조직은 이름이 겹쳐도 되고 목록 요약에는 상위 조직이 없어서다
+ */
+export function useOrganization(id: string | null) {
+  return useQuery({
+    queryKey: ['organizations', 'detail', id],
+    queryFn: () => authorizedFetch<Organization>(`/v1/organizations/${id}`),
+    enabled: id !== null,
   });
 }
 

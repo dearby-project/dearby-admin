@@ -38,6 +38,8 @@ export function refreshSession(stale?: string | null) {
 /**
  * 로그인해야 하는 API를 access token을 붙여 부른다. body가 있으면 JSON으로 보낸다.
  * access token은 1분이라 401이면 refresh한 뒤 한 번만 다시 보낸다. refresh도 401이면 로그아웃 상태가 되고 처음 오류를 던진다.
+ * 403도 한 번 refresh해 다시 보낸다: 역할은 토큰을 발급할 때 들어가므로 ADMIN을 받은 직후의 토큰에는 아직 없을 수 있다
+ * (refresh는 지금 DB의 역할로 새 토큰을 준다). 새 토큰으로도 403이면 그 오류를 던진다
  */
 export async function authorizedFetch<T>(
   path: `/v1/${string}`,
@@ -56,7 +58,8 @@ export async function authorizedFetch<T>(
   try {
     return await send(token);
   } catch (error) {
-    if (!(error instanceof ApiError && error.status === 401)) throw error;
+    if (!(error instanceof ApiError && [401, 403].includes(error.status)))
+      throw error;
     await refreshSession(token);
     const renewed = useSession.getState().accessToken;
     if (!renewed || renewed === token) throw error;

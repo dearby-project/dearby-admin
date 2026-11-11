@@ -38,7 +38,7 @@ export function DeleteOrganization({
       message={`${organization.name}\n지우면 되돌릴 수 없어요`}
       action="지우기"
       variant="destructive-fill"
-      onConfirm={() => remove.mutate(undefined)}
+      onConfirm={() => remove.mutate()}
       pending={remove.isPending}
       error={
         remove.isError

@@ -53,6 +53,10 @@ export function apiPost<T>(path: ApiPath, body?: unknown): Promise<T> {
   });
 }
 
+/** 대상이 이미 바뀌었을 수 있는 오류(400 · 404: 다른 운영자가 먼저 고치거나 지움)라 목록을 다시 불러야 하는지 */
+export const isStaleError = (error: unknown) =>
+  error instanceof ApiError && (error.status === 404 || error.status === 400);
+
 /**
  * 화면에 보일 오류 문장: 서버가 준 안내(detail)가 있으면 그것, 없으면(연결 실패 등) fallback.
  * 403의 서버 안내는 사용자용 문장이 아니라 바꾼다(역할을 받은 뒤 새로 고치지 않아 토큰에 역할이 없을 때 등)

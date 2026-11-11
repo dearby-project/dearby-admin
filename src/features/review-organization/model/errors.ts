@@ -11,7 +11,3 @@ export function organizationErrorMessage(error: unknown, fallback: string) {
   }
   return errorMessage(error, fallback);
 }
-
-/** 다른 운영자가 먼저 처리했을 수 있는 오류(없는 조직 · 이미 확인된 원본 · 없는 대상)라 목록을 다시 불러야 하는지 */
-export const staleList = (error: unknown) =>
-  error instanceof ApiError && (error.status === 404 || error.status === 400);

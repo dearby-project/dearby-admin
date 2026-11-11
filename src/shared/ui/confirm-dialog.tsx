@@ -24,7 +24,6 @@ export function ConfirmDialog({
   trigger,
   title,
   message,
-  details,
   action,
   variant,
   onConfirm,
@@ -36,8 +35,6 @@ export function ConfirmDialog({
   trigger: ReactNode;
   title: string;
   message: string;
-  /** 안내 아래에 둘 상세(DetailList 등) */
-  details?: ReactNode;
   action: string;
   variant: 'default' | 'destructive-fill';
   onConfirm: () => void;
@@ -60,7 +57,6 @@ export function ConfirmDialog({
         <DialogDescription className="whitespace-pre-line text-body">
           {message}
         </DialogDescription>
-        {details}
         {error && (
           <Text variant="caption" tone="destructive" role="alert">
             {error}

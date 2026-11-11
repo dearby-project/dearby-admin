@@ -14,7 +14,7 @@ Dearby 운영자 화면입니다(비공개 저장소). 서버는 [dearby-server]
 - 화면은 로그인 뒤 `GET /v1/users/me`의 `roles`에 `ADMIN`이 있을 때만 그립니다(`features/auth`의 `AdminGate`). 이것은 화면 편의이고 실제로 막는 것은 서버의 401 · 403입니다. 운영자만 볼 데이터는 서버가 ADMIN으로 막는 API에서만 받습니다.
 - 새 화면은 `src/app/(admin)` 아래에 둡니다. 그 밖의 경로(로그인 콜백 등)는 운영자 판정 없이 열리므로 데이터를 그리지 않습니다.
 - `(admin)` 아래 서버 컴포넌트(page · layout)는 데이터를 받지 않습니다. 서버 컴포넌트가 그린 결과는 판정 전에 누구에게나 내려가기 때문입니다. 데이터는 판정 뒤 클라이언트에서 `authorizedFetch`로만 받습니다.
-- access token은 메모리에만, refresh token은 httpOnly 쿠키(`/api/auth` 경로)에만 둡니다. 토큰을 `localStorage` · `sessionStorage` · 주소 · 로그에 남기지 않습니다.
+- access token은 메모리에만, refresh token은 httpOnly 쿠키(`/api/auth` 경로)에만 둡니다. 토큰을 `localStorage` · `sessionStorage` · 주소 · 로그에 남기지 않습니다. 디스코드 로그인의 PKCE verifier · state만 그 탭의 `sessionStorage`에 두었다가 콜백에서 꺼내며 지웁니다(웹과 같다).
 
 ## 작업 방식
 

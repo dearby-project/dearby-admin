@@ -16,7 +16,7 @@ export type JobCategoryNode = {
 /** 만들기 · 고치기 본문(고치기는 전체 바꾸기라 늘 모두 보낸다). en은 비우면 영어 없음 */
 export type JobCategoryInput = {
   parentId: string | null;
-  name: { ko: string; en: string | null };
+  name: JobCategoryNames;
   position: number;
 };
 

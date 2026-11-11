@@ -12,3 +12,9 @@ export type OrganizationPage = {
   items: OrganizationSummary[];
   totalCount: number;
 };
+
+/** 조직 상세(만들기 · 고치기 · 조회 응답). 쓰는 칸만 적는다. ancestors는 맨 위부터 바로 위 상위 조직까지 */
+export type Organization = OrganizationSummary & {
+  ancestors: OrganizationSummary[];
+  verified: boolean;
+};

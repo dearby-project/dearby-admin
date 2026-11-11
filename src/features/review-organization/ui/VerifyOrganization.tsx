@@ -35,7 +35,7 @@ export function VerifyOrganization({
       message={`${organization.name}\n확인하면 공개 조직 목록에 나오고 되돌릴 수 없어요`}
       action="확인하기"
       variant="default"
-      onConfirm={() => verify.mutate(undefined)}
+      onConfirm={() => verify.mutate()}
       pending={verify.isPending}
       error={
         verify.isError

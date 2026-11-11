@@ -8,8 +8,9 @@ import {
   JOB_CATEGORY_TREE_KEY,
   type JobCategoryRow,
 } from '@/entities/job-category';
+import { isStaleError } from '@/shared/api';
 import { ConfirmDialog } from '@/shared/ui';
-import { jobCategoryErrorMessage, staleTree } from '../model/errors';
+import { jobCategoryErrorMessage } from '../model/errors';
 
 /**
  * 직무 분류 지우기: 확인 대화상자로 한 번 묻는다. 아래 분류가 있거나(409 HAS_CHILDREN)
@@ -26,13 +27,14 @@ export function DeleteJobCategory({
   const queryClient = useQueryClient();
   const remove = useMutation({
     mutationFn: () => deleteJobCategory(row.node.id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: JOB_CATEGORY_TREE_KEY });
+    // 나무를 다시 받은 뒤 닫는다. 닫힐 때 지운 줄의 버튼이 이미 없어야 초점이 화면 제목으로 간다(restoreFocus)
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: JOB_CATEGORY_TREE_KEY });
       toast('직무 분류를 지웠어요');
       setOpen(false);
     },
     onError: (error) => {
-      if (staleTree(error))
+      if (isStaleError(error))
         void queryClient.invalidateQueries({ queryKey: JOB_CATEGORY_TREE_KEY });
     },
   });

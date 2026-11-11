@@ -16,7 +16,3 @@ export function jobCategoryErrorMessage(error: unknown, fallback: string) {
   }
   return errorMessage(error, fallback);
 }
-
-/** 나무가 바뀌었을 수 있는 오류(없는 분류 · 없는 부모 · 순환)라 목록을 다시 불러야 하는지 */
-export const staleTree = (error: unknown) =>
-  error instanceof ApiError && (error.status === 404 || error.status === 400);

@@ -33,7 +33,7 @@ npm run dev                   # http://localhost:3001
 | 이름 | 기본값 | 설명 |
 | --- | --- | --- |
 | `API_ORIGIN` | `http://localhost:8080` | API 서버 주소(`/v1` 앞까지). 웹과 같은 서버 |
-| `ADMIN_ORIGIN` | 개발 `http://localhost:3001`, 운영 빌드는 없음 | 이 어드민의 주소(스킴 · 호스트 · 포트). 로그인 경로(`/api/auth`)는 `Origin`이 이 값(URL로 맞춘 origin)과 같은 요청만 받는다. 운영 빌드에서 비어 있으면 로그인 · refresh · 로그아웃이 모두 403이고 서버 로그에 남는다 |
+| `ADMIN_ORIGIN` | 개발 `http://localhost:3001`, 운영 빌드는 없음 | 이 어드민의 주소(스킴 · 호스트 · 포트). 로그인 경로(`/api/auth`)는 `Origin`이 이 값(URL로 맞춘 origin)과 같은 요청만 받는다. 운영 빌드에서 비었거나 주소 모양이 아니면 로그인 · refresh · 로그아웃이 모두 403이고 서버 로그에 남는다 |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | 없음 | 구글 웹 OAuth 클라이언트 id(공개 값, 웹과 같은 클라이언트). 비우면 구글 버튼을 숨긴다 |
 | `NEXT_PUBLIC_APPLE_SERVICES_ID` | 없음 | 애플 Services ID(공개 값, 웹과 같은 값). 비우면 애플 버튼을 숨긴다 |
 | `NEXT_PUBLIC_DISCORD_CLIENT_ID` | 없음 | 디스코드 앱 Client ID(공개 값, 웹과 같은 앱). 비우면 디스코드 버튼을 숨긴다 |
@@ -52,7 +52,7 @@ npm run dev                   # http://localhost:3001
 | `/api/auth/logout` | 서버의 refresh token을 무효로 하고 쿠키를 지운다 |
 
 - 쿠키 `dearby_admin_refresh`: httpOnly, SameSite=Lax, Path=`/api/auth`(이 경로에만 실린다), 90일(서버 refresh token 수명), 운영 빌드에서 Secure. 자바스크립트는 refresh token을 보지 못합니다. 웹의 `dearby_refresh`와 이름을 나눈 것은 로컬에서 웹(3000)과 어드민(3001)을 함께 띄우면 쿠키가 포트를 가리지 않아 서로 덮기 때문입니다. 운영에서는 도메인이 달라 원래 섞이지 않습니다.
-- access token(1분)은 메모리(Zustand, `entities/session`)에만 둡니다. 새로 고치면 사라지고, 처음 열 때 `/api/auth/refresh`로 다시 받습니다. 로그인해야 하는 API는 `authorizedFetch`로 부르고 401이면 refresh한 뒤 한 번만 다시 보냅니다.
+- access token(1분)은 메모리(Zustand, `entities/session`)에만 둡니다. 새로 고치면 사라지고, 처음 열 때 `/api/auth/refresh`로 다시 받습니다. 로그인해야 하는 API는 `authorizedFetch`로 부르고 401 · 403이면 refresh한 뒤 한 번만 다시 보냅니다(403도 다시 보내는 것은 ADMIN을 받은 직후의 토큰에 역할이 아직 없을 수 있어서다. refresh는 지금 DB의 역할로 새 토큰을 준다).
 - CSRF: 세 경로 모두 POST만 받고, `Origin`이 `ADMIN_ORIGIN`과 다르면 403입니다. 웹은 요청 받은 주소(`Host`)와 견주지만, 어드민은 정한 주소 하나만 받아 미리 보기 배포 같은 다른 주소에서는 로그인할 수 없습니다.
 - refresh token은 쓸 때마다 바뀌어, refresh · 로그인 · 로그아웃은 Web Locks(`navigator.locks`)로 탭 사이에서도 하나씩 돕니다.
 - 로그인 화면은 애플 · 구글 · 디스코드 버튼만 있습니다(`features/auth`의 `LoginOptions`, 순서 · 문구 · 크기는 웹 로그인 시트와 같다). 애플 · 구글 버튼은 그 회사 스크립트가 그리고 nonce(`POST /v1/auth/{apple|google}/nonce`)는 버튼을 그릴 때 받습니다. 웹의 구글 One Tap은 두지 않습니다. 디스코드는 PKCE로 디스코드 화면을 다녀와 `/auth/discord/callback`에서 마칩니다.
@@ -62,8 +62,8 @@ npm run dev                   # http://localhost:3001
 
 - 운영자 화면은 모두 `src/app/(admin)` 아래이고 그 레이아웃이 `AdminGate`(`features/auth`)로 감쌉니다. 로그인 콜백(`/auth/discord/callback`)과 BFF만 이 밖에 있습니다.
 - 로그인하지 않았으면 로그인 버튼만 그립니다. 로그인했으면 `GET /v1/users/me`의 `roles`(토큰이 아니라 지금 DB의 역할)에 `ADMIN`이 있을 때만 셸과 화면을 그리고, 없으면 "운영자만 들어올 수 있어요"와 로그아웃만 그립니다. 판정이 끝나기 전에는 화면을 그리지 않아 화면의 API 요청도 나가지 않습니다.
-- 이 판정은 화면 편의입니다. 화면 코드(자바스크립트)는 누구나 받을 수 있고, `/v1/*` rewrites는 웹처럼 서버 API를 그대로 넘깁니다. 운영자만 볼 데이터와 쓰기는 서버가 ADMIN으로 막습니다(401 · 403). 판정 뒤 화면이 받은 403은 "권한을 확인하지 못했어요. 새로 고친 뒤 다시 시도해 주세요"로 알립니다(역할을 받은 직후 토큰에 아직 ADMIN이 없을 때 등). `(admin)` 아래 서버 컴포넌트는 데이터를 받지 않습니다(그린 결과가 판정 전에 누구에게나 내려간다).
-- 역할은 1분이 지난 뒤 창으로 돌아올 때 다시 읽어, 그 사이 ADMIN이 빠졌으면 화면을 닫습니다. 다시 읽다 연결 실패 · 5xx면 앞서 받은 역할로 화면을 그대로 둡니다(열린 시트의 입력을 지키려고). USER 역할 없이 ADMIN만 있는 계정은 `/v1/users/me`가 403이라 막힌 화면입니다. 로그인한 사용자가 바뀌면(로그아웃 · 다른 계정) 불러온 데이터를 모두 버립니다.
+- 이 판정은 화면 편의입니다. 화면 코드(자바스크립트)는 누구나 받을 수 있고, `/v1/*` rewrites는 웹처럼 서버 API를 그대로 넘깁니다. 운영자만 볼 데이터와 쓰기는 서버가 ADMIN으로 막습니다(401 · 403). 판정 뒤 화면이 refresh한 뒤에도 받은 403은 "권한을 확인하지 못했어요. 새로 고친 뒤 다시 시도해 주세요"로 알립니다. `(admin)` 아래 서버 컴포넌트는 데이터를 받지 않습니다(그린 결과가 판정 전에 누구에게나 내려간다).
+- 역할은 1분이 지난 뒤 창으로 돌아올 때 다시 읽어, 그 사이 ADMIN이 빠졌으면 화면을 닫습니다. 다시 읽다 연결 실패 · 5xx면 앞서 받은 역할로 화면을 그대로 둡니다(열린 시트의 입력을 지키려고). USER 역할 없이 ADMIN만 있는 계정은 `/v1/users/me`가 403이라 막힌 화면입니다. 막힌 화면이 되면 앞서 불러온 데이터를 메모리에서도 버립니다. 로그인한 사용자가 바뀌면(로그아웃 · 다른 계정) 불러온 데이터를 모두 버립니다.
 - 운영자 지정은 서버 DB에서 합니다(서버 조직 API "공통": `insert into user_roles (user_id, role) values ('<사용자 id>', 'ADMIN');`). `USER` 역할도 있어야 합니다(`GET /v1/users/me`가 USER로 막혀 있다). access token의 역할은 발급할 때 넣으므로 지정한 뒤 어드민을 새로 고쳐야(refresh) 쓰기가 됩니다.
 
 ## 구조(FSD)
@@ -72,12 +72,18 @@ npm run dev                   # http://localhost:3001
 src/
   app/        Next 경로만(레이아웃 · 페이지 · 공급자 · 로그인 BFF). 운영자 화면은 (admin) 묶음 아래
   views/      화면(FSD의 pages 계층, Next의 pages와 겹치지 않게 views)
+  views/      job-categories · unverified-organizations · discord-callback
   widgets/    admin-shell: 왼쪽 메뉴와 내용 칸
-  features/   auth: 로그인 버튼 · 디스코드 콜백 · 운영자 판정(AdminGate) · 로그아웃
-  entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me)
+  features/   auth: 로그인 버튼 · 디스코드 콜백 · 운영자 판정(AdminGate) · 로그아웃,
+              edit-job-category: 직무 분류 만들기 · 고치기 시트와 지우기,
+              review-organization: 미확인 조직 확인하기 · 합치기 시트 · 지우기
+  entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me),
+              job-category: 나무 API · 펼치기 · 순서, organization: 미확인 목록 · 합칠 대상 · 상세 · 쓰기 API
   shared/     api: fetch 감싼 함수 · 오류 문장, lib: PKCE · GIS · 화면 모드,
               ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 불러오기
 ```
+
+- 웹에서 가져온 것(같은 방식이어야 해서): 로그인 BFF(`src/app/api/auth`), `entities/session`(세션 · refresh · `authorizedFetch`), 애플 · 구글 버튼과 디스코드 PKCE 흐름(`features/auth`의 `AppleButton` · `GoogleButton` · `lib/apple-id` · `model/discord` · `model/errors`, 구글은 One Tap을 뺀 판), `shared/lib`의 `pkce` · `gis`(로그인 부분만) · `use-is-dark`, `shared/ui`의 `LoadingRegion` · `LoadError`, `ConfirmDialog` 모양. 설정 파일과 `package-lock.json`도 웹 것입니다.
 
 - 계층은 아래로만 참조합니다: shared < entities < features < widgets < views < app. 위 계층을 `@/`로 부르면 ESLint가 막습니다(웹과 같은 `eslint.config.mjs`).
 - 조각마다 `index.ts`로 바깥에 쓸 것만 내보냅니다.
@@ -107,12 +113,13 @@ src/
 
 `/organizations/unverified`(메뉴 "조직"). 서버 [조직 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/organization.md) "미확인 조직"의 운영자 보기 · 확인 · 합치기를 씁니다(`entities/organization`, `features/review-organization`, `views/unverified-organizations`). 확인된 조직의 만들기 · 고치기 화면은 아직 없습니다.
 
-- 목록: `GET /v1/organizations?verified=false`를 이름 순으로 50개씩 보이고 화면 머리에 전체 수, 아래에 이전 · 다음을 둡니다. 처리해서 마지막 쪽이 비면 남은 마지막 쪽을 보입니다.
+- 목록: `GET /v1/organizations?verified=false`를 이름 순으로 50개씩 보이고 화면 머리에 전체 수, 아래에 이전 · 다음을 둡니다. 처리해서 마지막 쪽이 비면 남은 마지막 쪽을 보입니다. 다른 쪽을 받는 동안은 앞 쪽을 보이며 불러오는 중으로 알리고, 끝 쪽의 이전 · 다음은 `disabled` 대신 `aria-disabled`로 막아, 누른 버튼에 초점이 그대로 남습니다.
 - 확인하기: `PATCH /v1/organizations/{id} {"verified": true}`. 되돌리지 않으므로(확인하면 공개 목록에 나온다) 확인 대화상자로 한 번 묻습니다.
 - 합치기: 편집 시트에서 대상 조직을 고르고 "합치기"(빨강 채움)로 `DELETE /v1/organizations/{id}?mergeInto={대상 id}`를 보냅니다. 대상은 확인된 조직과 다른 미확인 조직 모두이고 묶음으로 나눠 보입니다. 고르면 합칠 조직 · 대상을 상세로 보입니다.
-  - 서버에 조직 이름 검색이 없어 시트를 열 때 확인된 조직과 미확인 조직을 100개씩 끝까지(종류마다 10쪽, 1000개까지) 받아 브라우저에서 거릅니다(이름에 넣은 글자가 들어 있으면 남김, 대소문자 무시). 더 많으면 "앞의 1000개까지만 불러왔어요"를 알립니다. 조직이 많아지면 서버 이름 검색이 필요합니다.
+  - 확인된 조직은 이름이 겹쳐도 되고 목록 요약에는 상위 조직이 없어, 대상을 고르면 `GET /v1/organizations/{id}`로 상위 조직 경로와 확인 여부("삼성 › 삼성전자 (확인됨)")를 받아 보이고, 받기 전에는 "합치기"를 누를 수 없습니다. 시트를 열면 검색 칸에 초점이 갑니다.
+  - 서버에 조직 이름 검색이 없어 시트를 열 때 확인된 조직과 미확인 조직을 100개씩 끝까지(종류마다 10쪽, 1000개까지) 받아 브라우저에서 거릅니다(이름에 넣은 글자가 들어 있으면 남김, 대소문자 무시). 더 많으면 "앞의 1000개까지만 불러왔어요"를 알립니다. 받은 후보는 1분 동안 다시 받지 않고, 처리한 뒤에는 다음에 열 때 다시 받습니다. 조직이 많아지면 서버 이름 검색이 필요합니다.
 - 지우기: 확인 대화상자(빨강 채움)로 묻고 `DELETE /v1/organizations/{id}`. 현직업으로 고른 사람이 있으면 409 `HAS_CURRENT_JOBS` "현직업으로 고른 사람이 있어 지울 수 없어요. 다른 조직으로 합쳐 주세요"입니다.
-- 400(확인된 원본 · 없는 대상 · 같은 조직)은 서버 안내를 그대로, 404는 "이미 처리된 조직이에요"이고, 둘 다 다른 운영자가 먼저 처리했을 수 있어 목록을 다시 불러옵니다. 성공하면 토스트로 알리고 목록을 다시 불러옵니다.
+- 400(확인된 원본 · 없는 대상 · 같은 조직)은 서버 안내를 그대로, 404는 "이미 처리된 조직이에요"이고, 둘 다 다른 운영자가 먼저 처리했을 수 있어 목록을 다시 불러옵니다. 성공하면 목록을 다시 받은 뒤 대화상자 · 시트를 닫고 토스트로 알립니다(다시 받은 뒤 닫아야 처리한 줄이 이미 없어 초점이 화면 제목으로 간다). 직무 분류도 같습니다.
 
 ## 배포 전에 할 일
 

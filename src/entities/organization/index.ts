@@ -1,9 +1,15 @@
 export {
   deleteOrganization,
+  MERGE_TARGETS_KEY,
   mergeOrganization,
-  ORGANIZATIONS_KEY,
+  UNVERIFIED_KEY,
   useMergeTargets,
+  useOrganization,
   useUnverifiedOrganizations,
   verifyOrganization,
 } from './api/organization';
-export type { OrganizationPage, OrganizationSummary } from './model/types';
+export type {
+  Organization,
+  OrganizationPage,
+  OrganizationSummary,
+} from './model/types';

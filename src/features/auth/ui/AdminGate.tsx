@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button, Text, Wordmark } from '@dearby/design-system';
 import { isAdmin, signOut, useMe, useSession } from '@/entities/session';
 import { ApiError, errorMessage } from '@/shared/api';
@@ -16,6 +17,13 @@ import { LoginOptions } from './LoginOptions';
 export function AdminGate({ children }: { children: ReactNode }) {
   const status = useSession((state) => state.status);
   const me = useMe();
+  const queryClient = useQueryClient();
+  // 운영자가 아니게 되면(역할이 빠짐) 앞서 불러온 운영자 데이터를 메모리에서도 버린다
+  const blocked = me.data !== undefined && !isAdmin(me.data);
+  useEffect(() => {
+    if (blocked)
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
+  }, [blocked, queryClient]);
 
   if (status === 'signedOut')
     return (

@@ -17,10 +17,10 @@ const sessionCookie = {
 
 /**
  * 이 어드민의 주소(스킴 · 호스트 · 포트). 로그인 경로는 이 출처에서 보낸 요청만 받는다.
- * 대소문자 · 기본 포트 · 끝 / 차이는 URL로 맞춘다. 운영 빌드에서 값이 없으면 기본값(localhost)으로 두지 않고 모두 막는다
+ * 대소문자 · 기본 포트 · 끝 / 차이는 URL로 맞춘다. 운영 빌드에서 값이 없거나 주소 모양이 아니면 기본값(localhost)으로 두지 않고 모두 막는다
  */
 const ADMIN_ORIGIN = process.env.ADMIN_ORIGIN
-  ? new URL(process.env.ADMIN_ORIGIN).origin
+  ? (URL.parse(process.env.ADMIN_ORIGIN)?.origin ?? null)
   : process.env.NODE_ENV === 'production'
     ? null
     : 'http://localhost:3001';
@@ -43,12 +43,14 @@ export function problem(status: number, detail: string) {
 }
 
 /**
- * CSRF 막기: 쿠키를 쓰거나 만드는 요청은 어드민 화면에서 보낸 것만 받는다(Origin이 ADMIN_ORIGIN과 글자 그대로 같아야 한다).
+ * CSRF 막기: 쿠키를 쓰거나 만드는 요청은 어드민 화면에서 보낸 것만 받는다(Origin이 ADMIN_ORIGIN과 같아야 한다).
  * 웹은 요청 받은 주소(Host)와 견주지만 어드민은 정한 주소 하나만 받아, 미리 보기 배포 같은 다른 주소에서는 로그인하지 못한다
  */
 export function isAdminOrigin(request: NextRequest) {
   if (!ADMIN_ORIGIN) {
-    console.error('ADMIN_ORIGIN이 없어 로그인 요청을 모두 막는다');
+    console.error(
+      'ADMIN_ORIGIN이 없거나 주소 모양이 아니라 로그인 요청을 모두 막는다',
+    );
     return false;
   }
   return request.headers.get('origin') === ADMIN_ORIGIN;
