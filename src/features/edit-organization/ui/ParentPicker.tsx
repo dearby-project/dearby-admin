@@ -30,6 +30,7 @@ const containsName = (_value: string, search: string, keywords?: string[]) =>
  */
 export function ParentPicker({
   id,
+  labelId,
   selected,
   items,
   truncated,
@@ -40,6 +41,8 @@ export function ParentPicker({
   onRetry,
 }: {
   id: string;
+  /** 칸 이름 글자(label)의 id: 버튼 이름에 고른 값을 함께 읽히려고 쓴다 */
+  labelId: string;
   selected: OrganizationSummary | null;
   items: OrganizationSummary[] | undefined;
   truncated: boolean;
@@ -62,6 +65,7 @@ export function ParentPicker({
         variant="outline"
         size="lg"
         block
+        aria-labelledby={`${labelId} ${id}`}
         aria-expanded={open}
         className="justify-between font-normal"
         onClick={() => setOpen((value) => !value)}
@@ -69,7 +73,7 @@ export function ParentPicker({
         <span className="min-w-0 truncate">
           {selected?.name ?? '없음 (최상위 조직)'}
         </span>
-        <Icon name={open ? 'chevronDown' : 'chevronRight'} />
+        <Icon name={open ? 'chevronDown' : 'chevronRight'} size={16} />
       </Button>
       {open &&
         (pending ? (
@@ -94,7 +98,7 @@ export function ParentPicker({
                   <span className="min-w-0 flex-1 truncate">
                     없음 (최상위 조직)
                   </span>
-                  {selected === null && <Icon name="check" />}
+                  {selected === null && <Icon name="check" size={16} />}
                 </CommandItem>
                 {items
                   ?.filter((item) => item.id !== excludeId)
@@ -110,7 +114,7 @@ export function ParentPicker({
                       </span>
                       {selected?.id === item.id && (
                         <>
-                          <Icon name="check" />
+                          <Icon name="check" size={16} />
                           <span className="sr-only">(고름)</span>
                         </>
                       )}

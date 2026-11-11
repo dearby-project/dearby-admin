@@ -141,7 +141,7 @@ export function OrganizationDetailView({
           </li>
           {ancestors.map((item) => (
             <li key={item.id} className="flex items-center gap-1">
-              <Icon name="chevronRight" className="size-4" />
+              <Icon name="chevronRight" size={12} />
               <Link
                 href={`/organizations/${item.id}`}
                 className="rounded-sm hover:underline"
@@ -153,7 +153,7 @@ export function OrganizationDetailView({
         </ol>
       </nav>
       <div className="mb-6 flex items-center gap-4">
-        <OrganizationLogo logoUrl={organization.logoUrl} className="size-16" />
+        <OrganizationLogo logoUrl={organization.logoUrl} size="lg" />
         <Badge variant={verified ? 'mint' : 'outline'}>
           {verified ? '확인됨' : '미확인'}
         </Badge>
@@ -248,7 +248,8 @@ export function OrganizationDetailView({
                         </span>
                         <Icon
                           name="chevronRight"
-                          className="ml-auto text-muted-foreground"
+                          size={16}
+                          className="ml-auto shrink-0 text-muted-foreground"
                         />
                       </Link>
                     </DataCell>

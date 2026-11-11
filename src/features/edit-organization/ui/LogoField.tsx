@@ -26,7 +26,7 @@ export function LogoField({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
-        <OrganizationLogo logoUrl={url} className="size-14" />
+        <OrganizationLogo logoUrl={url} size="lg" />
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm">
             <label htmlFor={id} className="cursor-pointer">

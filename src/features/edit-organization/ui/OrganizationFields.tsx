@@ -47,11 +47,16 @@ export function OrganizationFields({
         </Field>
       </FieldGroup>
       <div className="flex flex-col gap-1.5">
-        <FieldLabel htmlFor={`${id}-parent`} className="px-4">
+        <FieldLabel
+          id={`${id}-parent-label`}
+          htmlFor={`${id}-parent`}
+          className="px-4"
+        >
           상위 조직
         </FieldLabel>
         <ParentPicker
           id={`${id}-parent`}
+          labelId={`${id}-parent-label`}
           selected={form.parent}
           items={candidates.data?.items}
           truncated={candidates.data?.truncated ?? false}

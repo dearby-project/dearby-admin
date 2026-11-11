@@ -164,7 +164,7 @@ export const updateOrganization = (id: string, input: OrganizationInput) =>
 /**
  * 쓰기 뒤에 조직 쿼리를 다시 받는 함수. 목록 · 하위 목록 · 미확인 목록 · 상세를 다시 받고,
  * 후보 목록(합칠 대상 · 상위 조직)은 열려 있는 시트가 다시 받지 않게 오래된 것으로만 표시한다.
- * gone을 주면 그 조직의 상세는 다시 받지 않는다(지웠거나 합쳐 이미 없다)
+ * gone을 주면 그 조직의 상세 · 하위 목록은 다시 받지 않는다(지웠거나 합쳐 이미 없다)
  */
 export function useRefreshOrganizations(gone?: string) {
   const queryClient = useQueryClient();
@@ -176,7 +176,10 @@ export function useRefreshOrganizations(gone?: string) {
       predicate: ({ queryKey }) =>
         queryKey[1] !== MERGE_TARGETS_KEY[1] &&
         queryKey[1] !== PARENT_CANDIDATES_KEY[1] &&
-        !(queryKey[1] === DETAIL_KEY[1] && queryKey[2] === gone),
+        !(
+          (queryKey[1] === DETAIL_KEY[1] || queryKey[1] === CHILDREN_KEY[1]) &&
+          queryKey[2] === gone
+        ),
     });
   };
 }

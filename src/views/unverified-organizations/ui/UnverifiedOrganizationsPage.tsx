@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import {
   Button,
   Empty,
@@ -108,7 +109,12 @@ function OrganizationRow({
   return (
     <DataRow>
       <DataCell header className="break-words">
-        {name}
+        <Link
+          href={`/organizations/${organization.id}`}
+          className="rounded-sm hover:underline"
+        >
+          {name}
+        </Link>
       </DataCell>
       <DataCell>
         <div className="flex justify-end gap-2 whitespace-nowrap">

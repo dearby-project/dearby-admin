@@ -90,6 +90,7 @@ export function OrganizationsView({
           placeholder="이 쪽에서 이름 찾기"
           aria-label="이 쪽에서 이름 찾기"
           autoComplete="off"
+          className="h-11 rounded-md bg-muted px-4"
         />
       </div>
       <LoadingRegion loading={loading}>
@@ -140,7 +141,11 @@ function OrganizationRow({
         >
           <OrganizationLogo logoUrl={logoUrl} />
           <span className="min-w-0 break-words">{name}</span>
-          <Icon name="chevronRight" className="ml-auto text-muted-foreground" />
+          <Icon
+            name="chevronRight"
+            size={16}
+            className="ml-auto shrink-0 text-muted-foreground"
+          />
         </Link>
       </DataCell>
       <DataCell>
