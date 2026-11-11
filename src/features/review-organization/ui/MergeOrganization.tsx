@@ -14,24 +14,18 @@ import {
   Text,
 } from '@dearby/design-system';
 import {
+  chainLabel,
   mergeOrganization,
-  useMergeTargets,
-  useOrganization,
+  OrganizationName,
+  useOrganizationSearch,
+  type OrganizationPage,
   type OrganizationSummary,
   organizationErrorMessage,
 } from '@/entities/organization';
 import { errorMessage } from '@/shared/api';
+import { useDebouncedValue } from '@/shared/lib';
 import { DetailList, EditSheet, LoadError, LoadingRegion } from '@/shared/ui';
 import { useOrganizationAction } from '../model/action';
-
-// 서버에 이름 검색이 없어 받은 목록을 브라우저에서 거른다: 이름에 넣은 글자가 들어 있으면(대소문자 무시) 남긴다.
-// cmdk 기본 거르기(흩어진 글자 맞춤)는 엉뚱한 조직까지 남겨 쓰지 않는다
-const containsName = (_value: string, search: string, keywords?: string[]) =>
-  keywords?.some((name) =>
-    name.toLowerCase().includes(search.trim().toLowerCase()),
-  )
-    ? 1
-    : 0;
 
 /**
  * 다른 조직으로 합치기(DELETE ?mergeInto=): 대상 조직을 고르면 합칠 조직 · 대상을 보이고 "합치기"로 보낸다.
@@ -76,54 +70,82 @@ function MergeForm({
   onDone: () => void;
   onGone?: () => void;
 }) {
-  const targets = useMergeTargets();
-  const [target, setTarget] = useState<OrganizationSummary | null>(null);
-  // 고른 대상의 상위 조직 경로(이름이 같은 확인된 조직을 가리려고). 받기 전에는 합치기를 누를 수 없다
-  const detail = useOrganization(target?.id ?? null);
+  const [search, setSearch] = useState('');
+  const q = useDebouncedValue(search);
+  // 대상은 확인된 조직과 다른 미확인 조직 모두: 서버 이름 검색을 둘 다 부른다
+  const verified = useOrganizationSearch(q, true);
+  const unverified = useOrganizationSearch(q, false);
+  const [target, setTarget] = useState<{
+    item: OrganizationSummary;
+    verified: boolean;
+  } | null>(null);
   const merge = useOrganizationAction(
-    () => mergeOrganization(organization.id, target!.id),
+    () => mergeOrganization(organization.id, target!.item.id),
     '조직을 합쳤어요',
     onDone,
     onGone && organization.id,
   );
 
-  const groups = targets.data && [
-    { heading: '확인된 조직', ...targets.data.verified },
+  const groups: {
+    heading: string;
+    isVerified: boolean;
+    query: typeof verified;
+    items: OrganizationSummary[];
+  }[] = [
+    {
+      heading: '확인된 조직',
+      isVerified: true,
+      query: verified,
+      items: verified.data?.items ?? [],
+    },
     {
       heading: '미확인 조직',
-      items: targets.data.unverified.items.filter(
+      isVerified: false,
+      query: unverified,
+      items: (unverified.data?.items ?? []).filter(
         (item) => item.id !== organization.id,
       ),
-      truncated: targets.data.unverified.truncated,
     },
   ];
+  const pending = verified.isPending || unverified.isPending;
+  const failed = verified.error ?? unverified.error;
+  const empty =
+    !pending && !failed && groups.every((group) => group.items.length === 0);
+  const more = groups
+    .map((group) => group.query.data)
+    .some((page: OrganizationPage | undefined) =>
+      page ? page.totalCount > page.items.length : false,
+    );
 
   return (
     <div className="flex flex-col gap-4">
-      <LoadingRegion loading={targets.isPending}>
-        {targets.isPending ? (
+      <LoadingRegion loading={pending}>
+        {pending ? (
           <div className="flex flex-col gap-3">
             <Skeleton className="h-11 w-full" />
             <Skeleton className="h-44 w-full" />
           </div>
-        ) : targets.isError ? (
+        ) : failed ? (
           <LoadError
-            message={errorMessage(
-              targets.error,
-              '조직 목록을 불러오지 못했어요',
-            )}
-            onRetry={() => void targets.refetch()}
+            message={errorMessage(failed, '조직 목록을 불러오지 못했어요')}
+            onRetry={() => {
+              void verified.refetch();
+              void unverified.refetch();
+            }}
           />
         ) : (
-          <Command filter={containsName} className="max-h-80">
+          <Command shouldFilter={false} className="max-h-80">
             <CommandInput
               autoFocus
               placeholder="대상 조직 이름"
               aria-label="대상 조직 찾기"
+              value={search}
+              onValueChange={setSearch}
+              maxLength={100}
             />
             <CommandList>
-              <CommandEmpty>찾는 조직이 없어요</CommandEmpty>
-              {groups?.map(
+              {empty && <CommandEmpty>찾는 조직이 없어요</CommandEmpty>}
+              {groups.map(
                 (group) =>
                   group.items.length > 0 && (
                     <CommandGroup key={group.heading} heading={group.heading}>
@@ -131,13 +153,17 @@ function MergeForm({
                         <CommandItem
                           key={item.id}
                           value={item.id}
-                          keywords={[item.name]}
-                          onSelect={() => setTarget(item)}
+                          onSelect={() =>
+                            setTarget({ item, verified: group.isVerified })
+                          }
                         >
-                          <span className="min-w-0 flex-1 truncate">
-                            {item.name}
+                          <span className="min-w-0 flex-1">
+                            <OrganizationName
+                              name={item.name}
+                              ancestorNames={item.ancestorNames}
+                            />
                           </span>
-                          {target?.id === item.id && (
+                          {target?.item.id === item.id && (
                             <>
                               <Icon name="check" />
                               <span className="sr-only">(고름)</span>
@@ -152,9 +178,9 @@ function MergeForm({
           </Command>
         )}
       </LoadingRegion>
-      {groups?.some((group) => group.truncated) && (
+      {more && (
         <Text variant="caption" tone="muted" className="px-4">
-          조직이 많아 앞의 1000개까지만 불러왔어요
+          결과가 많아 앞쪽만 보여요. 이름을 더 입력하면 좁혀져요
         </Text>
       )}
       {target && (
@@ -163,15 +189,9 @@ function MergeForm({
             { label: '합칠 조직', value: organization.name },
             {
               label: '대상',
-              value: detail.data
-                ? `${[...detail.data.ancestors, detail.data]
-                    .map((item) => item.name)
-                    .join(
-                      ' › ',
-                    )} (${detail.data.verified ? '확인됨' : '미확인'})`
-                : detail.isError
-                  ? errorMessage(detail.error, '대상 조직을 불러오지 못했어요')
-                  : target.name,
+              value: `${chainLabel(target.item.ancestorNames, target.item.name)} (${
+                target.verified ? '확인됨' : '미확인'
+              })`,
             },
           ]}
         />
@@ -193,7 +213,7 @@ function MergeForm({
         variant="destructive-fill"
         size="lg"
         block
-        disabled={!detail.isSuccess || merge.isPending}
+        disabled={!target || merge.isPending}
         onClick={() => merge.mutate()}
       >
         합치기

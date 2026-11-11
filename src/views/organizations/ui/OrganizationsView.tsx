@@ -11,6 +11,7 @@ import {
 } from '@dearby/design-system';
 import {
   OrganizationLogo,
+  OrganizationName,
   type OrganizationPage,
   type OrganizationSummary,
 } from '@/entities/organization';
@@ -43,7 +44,7 @@ export function OrganizationsView({
   onPage,
   filter,
   onFilter,
-  items,
+  searching,
 }: {
   data: OrganizationPage | undefined;
   loading: boolean;
@@ -55,7 +56,8 @@ export function OrganizationsView({
   onPage: (page: number) => void;
   filter: string;
   onFilter: (value: string) => void;
-  items: OrganizationSummary[];
+  /** 이름 검색 중인지(없을 때 안내 글이 달라진다) */
+  searching: boolean;
 }) {
   return (
     <>
@@ -87,8 +89,8 @@ export function OrganizationsView({
           type="search"
           value={filter}
           onChange={(e) => onFilter(e.target.value)}
-          placeholder="이 쪽에서 이름 찾기"
-          aria-label="이 쪽에서 이름 찾기"
+          placeholder="조직 이름 찾기"
+          aria-label="조직 이름 찾기"
           autoComplete="off"
           className="h-11 rounded-md bg-muted px-4"
         />
@@ -102,17 +104,17 @@ export function OrganizationsView({
           </div>
         ) : error ? (
           <LoadError message={error} onRetry={onRetry} />
-        ) : items.length === 0 ? (
+        ) : !data ? null : data.items.length === 0 ? (
           <Empty>
             <EmptyHeader>
               <EmptyTitle>
-                {filter.trim() ? '이 쪽에는 없어요' : '아직 조직이 없어요'}
+                {searching ? '찾는 조직이 없어요' : '아직 조직이 없어요'}
               </EmptyTitle>
             </EmptyHeader>
           </Empty>
         ) : (
           <DataTable caption="조직" columns={COLUMNS}>
-            {items.map((organization) => (
+            {data.items.map((organization) => (
               <OrganizationRow
                 key={organization.id}
                 organization={organization}
@@ -131,7 +133,7 @@ function OrganizationRow({
 }: {
   organization: OrganizationSummary;
 }) {
-  const { id, name, logoUrl } = organization;
+  const { id, name, ancestorNames } = organization;
   return (
     <DataRow>
       <DataCell header>
@@ -139,8 +141,8 @@ function OrganizationRow({
           href={`/organizations/${id}`}
           className="flex items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <OrganizationLogo logoUrl={logoUrl} />
-          <span className="min-w-0 break-words">{name}</span>
+          <OrganizationLogo {...organization} />
+          <OrganizationName name={name} ancestorNames={ancestorNames} />
           <Icon
             name="chevronRight"
             size={16}

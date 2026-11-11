@@ -38,6 +38,7 @@ npm run dev                   # http://localhost:3001
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | 없음 | 구글 웹 OAuth 클라이언트 id(공개 값, 웹과 같은 클라이언트). 비우면 구글 버튼을 숨긴다 |
 | `NEXT_PUBLIC_APPLE_SERVICES_ID` | 없음 | 애플 Services ID(공개 값, 웹과 같은 값). 비우면 애플 버튼을 숨긴다 |
 | `NEXT_PUBLIC_DISCORD_CLIENT_ID` | 없음 | 디스코드 앱 Client ID(공개 값, 웹과 같은 앱). 비우면 디스코드 버튼을 숨긴다 |
+| `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` | 없음 | Brandfetch Logo API 클라이언트 id(공개 값, 웹과 같은 값). 비우면 조직 썸네일의 홈페이지 도메인 로고 단계를 건너뛴다 |
 
 - 브라우저는 같은 주소의 `/v1/*`를 부르고 Next가 `API_ORIGIN`으로 넘깁니다(`next.config.ts`의 rewrites). rewrites는 `next dev` · `next build`를 시작할 때 값을 읽으므로 운영에서는 빌드할 때 `API_ORIGIN`을 줍니다. 로그인 라우트 핸들러는 `API_ORIGIN` · `ADMIN_ORIGIN`을 실행할 때 읽습니다.
 - `NEXT_PUBLIC_` 값은 빌드할 때 화면 코드에 들어갑니다. 비밀 값(디스코드 Client Secret, 애플 키)은 어드민에 두지 않고 서버에만 둡니다.
@@ -80,7 +81,7 @@ src/
               edit-organization: 조직 만들기 · 고치기 시트(이름 · 상위 조직 · 로고 업로드 · 브랜드 색 · 첫 글자),
               review-organization: 미확인 조직 확인하기 · 합치기 시트 · 지우기
   entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me),
-              job-category: 나무 API · 펼치기 · 순서, organization: 목록 · 하위 목록 · 미확인 목록 · 합칠 대상 · 상위 조직 후보 · 상세 · 쓰기 · 로고 업로드 API
+              job-category: 나무 API · 펼치기 · 순서, organization: 목록(이름 검색) · 하위 목록 · 미확인 목록 · 상위 조직 · 합칠 대상 검색 · 상세 · 쓰기 · 로고 업로드 API
   shared/     api: fetch 감싼 함수 · 오류 문장, lib: PKCE · GIS · 화면 모드,
               ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 불러오기
 ```
@@ -116,10 +117,12 @@ src/
 
 `/organizations`(메뉴 "조직"), `/organizations/{id}`. 서버 [조직 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/organization.md)와 [업로드 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/uploads.md)를 씁니다(`entities/organization`, `features/edit-organization`, `views/organizations` · `views/organization-detail`).
 
-- 목록: 확인된 조직을 이름 순으로 50개씩(`GET /v1/organizations`). 이름 거르기는 서버에 이름 검색이 없어 받은 쪽 안에서만 합니다(다른 쪽은 쪽을 넘겨야 보입니다). 줄을 누르면 상세, 줄 끝에 지우기. 화면 머리에 만들기와 미확인 조직 링크.
-- 상세: 상위 조직 경로(눌러 이동), 확인 여부, 상위 조직 · 로고 · 브랜드 색 · 첫 글자, 하위 조직 표(20개씩 쪽 넘김)와 "하위 조직 만들기"(상위 조직이 채워진 만들기 시트). 미확인 조직이면 확인하기 · 합치기를 함께 두고 하위 조직은 없습니다. 지우거나 합치면 목록으로 돌아갑니다.
-- 만들기 · 고치기: 이름 · 상위 조직 · 로고 · 브랜드 색(`#RRGGBB`) · 첫 글자. 계약에 없는 칸(소개 등)은 두지 않습니다. 서버 조직 데이터 이슈(종류 · 식별 번호 · 주소 · 연도 표시 · 이름 검색)가 병합되면 그 칸을 더합니다.
-  - 상위 조직: 확인된 조직만 후보(전체를 받아 이름으로 거릅니다, 1000개 상한). 자기 자신은 뺍니다. 하위 조직을 상위로 고르는 것은 서버가 400으로 막고 그 안내를 보입니다.
+- 목록: 확인된 조직을 이름 순으로 50개씩(`GET /v1/organizations`). 이름 찾기는 서버 검색(`?q=`, 입력을 250ms 멈추면 보내고 첫 쪽으로 돌아갑니다. 이름이 검색어로 시작하는 조직이 앞)입니다. 줄에는 썸네일과 상위 사슬(`ancestorNames`, "서울대학교 › 공과대학 › 컴퓨터공학부")을 보입니다. 줄을 누르면 상세, 줄 끝에 지우기. 화면 머리에 만들기와 미확인 조직 링크.
+- 상세: 상위 조직 경로(눌러 이동), 확인 여부, 상위 조직 · 로고 · 브랜드 색 · 첫 글자와 값이 있는 새 칸(종류 · 학교 세부 · 홈페이지 · 도로명 · 지번 주소 · 좌표 · 식별 번호 · 연도별 표시, 빈 칸은 줄을 두지 않음), 하위 조직 표(20개씩 쪽 넘김)와 "하위 조직 만들기"(상위 조직이 채워진 만들기 시트). 미확인 조직이면 확인하기 · 합치기를 함께 두고 하위 조직은 없습니다. 지우거나 합치면 목록으로 돌아갑니다.
+- 썸네일 순서: `logoUrl` → `homepageDomain`의 Brandfetch 로고(hotlink `https://cdn.brandfetch.io/{도메인}/fallback/404/icon?c={NEXT_PUBLIC_BRANDFETCH_CLIENT_ID}`(Brandfetch 문서의 `fallback/404`: 로고가 없으면 대체 그림 대신 404를 받는다. 서버 문서의 주소 모양에는 이 구간이 없다), 이미지를 못 불러오면 다음, 클라이언트 id가 비면 건너뜀. 내려받거나 캐시하지 않음) → 종류 아이콘(학교 · 회사 · 정부기관 · 연합동아리) → 첫 글자. 회사 · 정부기관 아이콘은 디자인 시스템에 없어 `entities/organization/ui/KindIcon.tsx`에서 같은 선 굵기로 그립니다.
+- 만들기 · 고치기: 이름 · 상위 조직 · 로고 · 브랜드 색(`#RRGGBB`) · 첫 글자와 종류 · 학교 세부(종류가 학교일 때: 단위, 본체만 학교 종류 · 설립 · 의학 계열 모름/있음/없음) · 홈페이지 도메인(스킴 · 경로 · 대문자는 정리, 한글은 퓨니코드) · 도로명 · 지번 주소 · 위도 · 경도(함께) · 식별 번호(출처마다 하나, 출처 × 값이 다른 조직과 겹치면 409 `IDENTIFIER_TAKEN` 안내) · 연도별 표시(종류 · 연도 · 출처 주소). 계약에 없는 칸(소개 등)은 두지 않습니다.
+  - PUT은 새 칸 가운데 처음 값과 달라진 것만 보냅니다(`features/edit-organization/model/detail.ts`). 빠진 칸은 서버가 그대로 두고 `null`을 보내면 지우며, `identifiers`는 `null`이나 빈 목록이 모두 지웁니다. 목록은 통째로 바뀌므로 저장 사이에 가져오기가 더한 번호는 지워집니다.
+  - 상위 조직: 확인된 조직을 서버에서 이름으로 찾습니다(20개씩 첫 쪽, 더 있으면 개수를 알리고 이름을 더 입력하게 함). 자기 자신은 뺍니다. 하위 조직을 상위로 고르는 것은 서버가 400으로 막고 그 안내를 보입니다.
   - 로고: 파일(png · jpeg · webp, 2MB)을 고르면 저장할 때 `POST /v1/uploads` → 저장소로 `PUT` → `logoUploadId`로 보냅니다(`logoUrl`과 함께 보내지 않음). 고르지 않으면 저장된 `logoUrl`을 그대로 다시 보내고, 상위 조직 로고를 이어 쓰는 조직(`logoInherited`)은 `null`을 보내 계속 이어 씁니다. 서버에 저장소 설정이 없으면(503 `STORAGE_DISABLED`) "지금은 로고를 올릴 수 없어요"입니다. 로고가 없으면 첫 글자 대신 조직 아이콘을 보입니다.
 - 지우기: 확인 대화상자. 하위 조직(`HAS_CHILDREN`) · 프로그램(`HAS_PROGRAMS`) · 현직업(`HAS_CURRENT_JOBS`)이 있으면 서버가 409로 막고 이유를 보입니다.
 
@@ -130,8 +133,8 @@ src/
 - 목록: `GET /v1/organizations?verified=false`를 이름 순으로 50개씩 보이고 화면 머리에 전체 수, 아래에 이전 · 다음을 둡니다. 처리해서 마지막 쪽이 비면 남은 마지막 쪽을 보입니다. 다른 쪽을 받는 동안은 앞 쪽을 보이며 불러오는 중으로 알리고, 끝 쪽의 이전 · 다음은 `disabled` 대신 `aria-disabled`로 막아, 누른 버튼에 초점이 그대로 남습니다.
 - 확인하기: `PATCH /v1/organizations/{id} {"verified": true}`. 되돌리지 않으므로(확인하면 공개 목록에 나온다) 확인 대화상자로 한 번 묻습니다.
 - 합치기: 편집 시트에서 대상 조직을 고르고 "합치기"(빨강 채움)로 `DELETE /v1/organizations/{id}?mergeInto={대상 id}`를 보냅니다. 대상은 확인된 조직과 다른 미확인 조직 모두이고 묶음으로 나눠 보입니다. 고르면 합칠 조직 · 대상을 상세로 보입니다.
-  - 확인된 조직은 이름이 겹쳐도 되고 목록 요약에는 상위 조직이 없어, 대상을 고르면 `GET /v1/organizations/{id}`로 상위 조직 경로와 확인 여부("삼성 › 삼성전자 (확인됨)")를 받아 보이고, 받기 전에는 "합치기"를 누를 수 없습니다. 시트를 열면 검색 칸에 초점이 갑니다.
-  - 서버에 조직 이름 검색이 없어 시트를 열 때 확인된 조직과 미확인 조직을 100개씩 끝까지(종류마다 10쪽, 1000개까지) 받아 브라우저에서 거릅니다(이름에 넣은 글자가 들어 있으면 남김, 대소문자 무시). 더 많으면 "앞의 1000개까지만 불러왔어요"를 알립니다. 받은 후보는 1분 동안 다시 받지 않고, 처리한 뒤에는 다음에 열 때 다시 받습니다. 조직이 많아지면 서버 이름 검색이 필요합니다.
+  - 이름이 같은 조직을 가리도록 후보와 대상 줄에 상위 사슬(`ancestorNames`)과 확인 여부(묶음)를 보입니다. 시트를 열면 검색 칸에 초점이 갑니다.
+  - 후보는 서버 이름 검색(`?q=`)으로 확인된 조직과 미확인 조직을 각각 20개씩 받습니다(옛 1000개 상한 없음). 입력을 멈추면 다시 찾고, 더 있으면 이름을 더 입력하게 안내합니다. 처리한 뒤에는 다음에 열 때 다시 받습니다.
 - 지우기: 확인 대화상자(빨강 채움)로 묻고 `DELETE /v1/organizations/{id}`. 현직업으로 고른 사람이 있으면 409 `HAS_CURRENT_JOBS` "현직업으로 고른 사람이 있어 지울 수 없어요. 다른 조직으로 합쳐 주세요"입니다.
 - 400(확인된 원본 · 없는 대상 · 같은 조직)은 서버 안내를 그대로, 404는 "이미 처리된 조직이에요"이고, 둘 다 다른 운영자가 먼저 처리했을 수 있어 목록을 다시 불러옵니다. 성공하면 목록을 다시 받은 뒤 대화상자 · 시트를 닫고 토스트로 알립니다(다시 받은 뒤 닫아야 처리한 줄이 이미 없어 초점이 화면 제목으로 간다). 직무 분류도 같습니다.
 
@@ -141,7 +144,7 @@ src/
 
 | 할 곳 | 할 일 |
 | --- | --- |
-| Vercel | 이 저장소로 프로젝트를 만들고 도메인을 붙인다. 환경 변수 `API_ORIGIN`(서버 주소, 빌드할 때 필요) · `ADMIN_ORIGIN`(`<어드민>`, 없으면 로그인이 모두 막힌다) · `NEXT_PUBLIC_GOOGLE_CLIENT_ID` · `NEXT_PUBLIC_APPLE_SERVICES_ID` · `NEXT_PUBLIC_DISCORD_CLIENT_ID`(웹과 같은 값). 지역은 `vercel.json`이 서울(`icn1`)로 정한다 |
+| Vercel | 이 저장소로 프로젝트를 만들고 도메인을 붙인다. 환경 변수 `API_ORIGIN`(서버 주소, 빌드할 때 필요) · `ADMIN_ORIGIN`(`<어드민>`, 없으면 로그인이 모두 막힌다) · `NEXT_PUBLIC_GOOGLE_CLIENT_ID` · `NEXT_PUBLIC_APPLE_SERVICES_ID` · `NEXT_PUBLIC_DISCORD_CLIENT_ID` · `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID`(웹과 같은 값). 지역은 `vercel.json`이 서울(`icn1`)로 정한다 |
 | 구글 | Google Cloud 콘솔 › 사용자 인증 정보 › 웹과 같은 OAuth 클라이언트 › 승인된 JavaScript 원본에 `<어드민>`(로컬은 `http://localhost:3001`). 서버 `GOOGLE_CLIENT_IDS`는 같은 클라이언트라 그대로 |
 | 애플 | Apple Developer › Services ID(웹과 같은 것) › Sign in with Apple › Domains에 어드민 도메인, Return URLs에 `<어드민>/`(끝 `/` 포함, https만). 서버 `APPLE_REDIRECT_URIS`에도 같은 `<어드민>/`를 쉼표로 더한다(없으면 애플 로그인이 400) |
 | 디스코드 | 개발자 포털 › 웹과 같은 앱 › OAuth2 › Redirects에 `<어드민>/auth/discord/callback`(로컬은 `http://localhost:3001/auth/discord/callback`). 서버 `DISCORD_REDIRECT_URIS`에도 글자 그대로 더한다(없으면 400) |

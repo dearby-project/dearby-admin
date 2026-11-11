@@ -7,13 +7,21 @@ import {
   LOGO_TYPES,
   updateOrganization,
   uploadOrganizationLogo,
-  useParentCandidates,
+  useOrganizationSearch,
   useRefreshOrganizations,
   type Organization,
   type OrganizationInput,
   type OrganizationSummary,
 } from '@/entities/organization';
 import { ApiError, isStaleError } from '@/shared/api';
+import { useDebouncedValue } from '@/shared/lib';
+import {
+  detailChanges,
+  detailProblem,
+  draftOf,
+  normalizeDomain,
+  type DetailDraft,
+} from './detail';
 
 const NAME_MAX = 100;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -46,8 +54,24 @@ export function useOrganizationForm({
       : '',
   );
   const [brandColor, setBrandColor] = useState(editing?.brandColor ?? '');
-  const [parent, setParent] = useState<OrganizationSummary | null>(
-    editing ? (editing.ancestors.at(-1) ?? null) : (initialParent ?? null),
+  const [parent, setParent] = useState<OrganizationSummary | null>(() => {
+    if (!editing) return initialParent ?? null;
+    const direct = editing.ancestors.at(-1);
+    // 상세의 상위 조직 요약에는 사슬이 비어 올 수 있어, 그 위 상위 조직 이름으로 채운다
+    return direct
+      ? {
+          ...direct,
+          ancestorNames: editing.ancestors.slice(0, -1).map((a) => a.name),
+        }
+      : null;
+  });
+  // 처음 값은 한 번만 잡는다: 저장한 뒤 상세가 다시 와도 이 시트가 열린 동안의 기준은 그대로다
+  const [initialDetail] = useState(() => draftOf(editing));
+  const [detail, setDetail] = useState<DetailDraft>(initialDetail);
+  const [search, setSearch] = useState('');
+  // 입력 중인 도메인은 잠깐 멈춘 뒤에만 썸네일에 반영한다(한 글자마다 Brandfetch를 부르지 않는다)
+  const thumbnailDomain = normalizeDomain(
+    useDebouncedValue(detail.homepageDomain),
   );
   const [logo, setLogo] = useState<LogoChoice>({ kind: 'keep' });
   const [fileError, setFileError] = useState<string | null>(null);
@@ -68,7 +92,7 @@ export function useOrganizationForm({
     setLogo(next);
   };
 
-  const candidates = useParentCandidates();
+  const candidates = useOrganizationSearch(useDebouncedValue(search), true);
   // 고치다 404면 그 조직은 이미 없다: 뒤의 상세가 오류 화면으로 바뀌지 않게 상세를 다시 받지 않는다
   const refresh = useRefreshOrganizations();
   const refreshExceptSelf = useRefreshOrganizations(editing?.id);
@@ -103,7 +127,8 @@ export function useOrganizationForm({
   const valid =
     name.trim() !== '' &&
     name.trim().length <= NAME_MAX &&
-    (brandColor === '' || HEX.test(brandColor));
+    (brandColor === '' || HEX.test(brandColor)) &&
+    detailProblem(detail) === null;
 
   const save = useMutation({
     mutationFn: async () => {
@@ -127,6 +152,8 @@ export function useOrganizationForm({
         brandColor: brandColor === '' ? null : brandColor,
         initial: initial.trim() === '' ? null : initial.trim(),
         ...logoFields,
+        // 처음 값과 달라진 새 칸만 보낸다(빠진 칸은 서버가 그대로 둔다)
+        ...detailChanges(detail, initialDetail),
       } satisfies OrganizationInput;
       return editing
         ? updateOrganization(editing.id, input)
@@ -159,6 +186,11 @@ export function useOrganizationForm({
     parent,
     setParent,
     candidates,
+    search,
+    setSearch,
+    detail,
+    setDetail,
+    detailProblem: detailProblem(detail),
     logo: {
       url: shownLogoUrl,
       inheriting,
@@ -168,6 +200,13 @@ export function useOrganizationForm({
       pick: pickFile,
       keep: keepLogo,
       clear: clearLogo,
+    },
+    /** 로고가 없을 때 썸네일에 쓰는 칸: 입력 중인 종류 · 도메인 · 첫 글자 · 색을 바로 보인다 */
+    thumbnail: {
+      homepageDomain: thumbnailDomain,
+      kind: detail.kind || null,
+      initial: initial.trim() || Array.from(name.trim())[0] || '',
+      brandColor: HEX.test(brandColor) ? brandColor : null,
     },
     valid,
     save,
