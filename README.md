@@ -37,6 +37,7 @@ npm run dev                   # http://localhost:3001
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | 없음 | 구글 웹 OAuth 클라이언트 id(공개 값, 웹과 같은 클라이언트). 비우면 구글 버튼을 숨긴다 |
 | `NEXT_PUBLIC_APPLE_SERVICES_ID` | 없음 | 애플 Services ID(공개 값, 웹과 같은 값). 비우면 애플 버튼을 숨긴다 |
 | `NEXT_PUBLIC_DISCORD_CLIENT_ID` | 없음 | 디스코드 앱 Client ID(공개 값, 웹과 같은 앱). 비우면 디스코드 버튼을 숨긴다 |
+| `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` | 없음 | Brandfetch Logo API 클라이언트 id(공개 값, 웹과 같은 값). 조직 도메인 로고를 썸네일에 쓴다(서버 조직 API "썸네일"). 비우면 그 단계를 건너뛴다 |
 
 - 브라우저는 같은 주소의 `/v1/*`를 부르고 Next가 `API_ORIGIN`으로 넘깁니다(`next.config.ts`의 rewrites). rewrites는 `next dev` · `next build`를 시작할 때 값을 읽으므로 운영에서는 빌드할 때 `API_ORIGIN`을 줍니다. 로그인 라우트 핸들러는 `API_ORIGIN` · `ADMIN_ORIGIN`을 실행할 때 읽습니다.
 - `NEXT_PUBLIC_` 값은 빌드할 때 화면 코드에 들어갑니다. 비밀 값(디스코드 Client Secret, 애플 키)은 어드민에 두지 않고 서버에만 둡니다.
@@ -72,14 +73,17 @@ npm run dev                   # http://localhost:3001
 src/
   app/        Next 경로만(레이아웃 · 페이지 · 공급자 · 로그인 BFF). 운영자 화면은 (admin) 묶음 아래
   views/      화면(FSD의 pages 계층, Next의 pages와 겹치지 않게 views)
-  views/      job-categories · organizations · organization-detail · unverified-organizations · discord-callback
+  views/      job-categories · organizations · organization-detail · unverified-organizations · programs · program-detail · discord-callback
   widgets/    admin-shell: 왼쪽 메뉴와 내용 칸
   features/   auth: 로그인 버튼 · 디스코드 콜백 · 운영자 판정(AdminGate) · 로그아웃,
               edit-job-category: 직무 분류 만들기 · 고치기 시트와 지우기,
               edit-organization: 조직 만들기 · 고치기 시트(이름 · 상위 조직 · 로고 업로드 · 브랜드 색 · 첫 글자),
-              review-organization: 미확인 조직 확인하기 · 합치기 시트 · 지우기
+              review-organization: 미확인 조직 확인하기 · 합치기 시트 · 지우기,
+              edit-program: 프로그램 만들기 · 고치기 시트(여는 조직 검색 · 종류 · 태그 · 커버 · 로고 · 소개 세 칸),
+              manage-program: 프로그램 숨기기 · 숨김 풀기 · 지우기
   entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me),
-              job-category: 나무 API · 펼치기 · 순서, organization: 목록 · 하위 목록 · 미확인 목록 · 합칠 대상 · 상위 조직 후보 · 상세 · 쓰기 · 로고 업로드 API
+              job-category: 나무 API · 펼치기 · 순서, organization: 목록 · 하위 목록 · 미확인 목록 · 합칠 대상 · 상위 조직 후보 · 이름 검색 · 상세 · 쓰기 · 로고 업로드 API,
+              program: 목록 · 상세 · 쓰기 · 숨기기 · 태그 사전 · 커버 · 로고 업로드 API, 썸네일
   shared/     api: fetch 감싼 함수 · 오류 문장, lib: PKCE · GIS · 화면 모드,
               ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 불러오기
 ```
@@ -94,7 +98,7 @@ src/
 ### 화면 틀
 
 - 넓은 화면 중심입니다(`widgets/admin-shell`). 왼쪽 메뉴(220, 화면 높이에 붙어 있음) · 오른쪽 내용(최대 1200). 768보다 좁으면 메뉴가 위로 올라가 가로로 넘깁니다. 맨 앞에 키보드용 "본문으로 건너뛰기"가 있습니다.
-- 메뉴: 조직 · 프로그램 · 활동 · 직무 분류 · 승인 · 신고 · 문의 · 필터 구성. 화면이 있는 직무 분류(`/job-categories`)와 조직(`/organizations`)만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
+- 메뉴: 조직 · 프로그램 · 활동 · 직무 분류 · 승인 · 신고 · 문의 · 필터 구성. 화면이 있는 직무 분류(`/job-categories`) · 조직(`/organizations`) · 프로그램(`/programs`)만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
 - 화면마다 맨 위에 `PageHeader`(h1과 화면 액션)를 둡니다. 시트 · 대화상자는 연 버튼(Radix Trigger)으로 초점을 돌리고, 그 버튼이 사라졌으면(지움 · 합침) 화면 제목으로 옮깁니다(`restoreFocus`).
 - 첫 화면(`/`)은 아직 따로 없어 직무 분류로 보냅니다.
 
@@ -133,6 +137,21 @@ src/
   - 서버에 조직 이름 검색이 없어 시트를 열 때 확인된 조직과 미확인 조직을 100개씩 끝까지(종류마다 10쪽, 1000개까지) 받아 브라우저에서 거릅니다(이름에 넣은 글자가 들어 있으면 남김, 대소문자 무시). 더 많으면 "앞의 1000개까지만 불러왔어요"를 알립니다. 받은 후보는 1분 동안 다시 받지 않고, 처리한 뒤에는 다음에 열 때 다시 받습니다. 조직이 많아지면 서버 이름 검색이 필요합니다.
 - 지우기: 확인 대화상자(빨강 채움)로 묻고 `DELETE /v1/organizations/{id}`. 현직업으로 고른 사람이 있으면 409 `HAS_CURRENT_JOBS` "현직업으로 고른 사람이 있어 지울 수 없어요. 다른 조직으로 합쳐 주세요"입니다.
 - 400(확인된 원본 · 없는 대상 · 같은 조직)은 서버 안내를 그대로, 404는 "이미 처리된 조직이에요"이고, 둘 다 다른 운영자가 먼저 처리했을 수 있어 목록을 다시 불러옵니다. 성공하면 목록을 다시 받은 뒤 대화상자 · 시트를 닫고 토스트로 알립니다(다시 받은 뒤 닫아야 처리한 줄이 이미 없어 초점이 화면 제목으로 간다). 직무 분류도 같습니다.
+
+## 프로그램 관리
+
+`/programs`(메뉴 "프로그램"), `/programs/{id}`. 서버 [프로그램 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/program.md)와 [업로드 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/uploads.md)를 씁니다(`entities/program`, `features/edit-program` · `features/manage-program`, `views/programs` · `views/program-detail`).
+
+- 목록: `GET /v1/programs`를 이름 순 50개씩. 줄은 썸네일 · 이름 · 여는 쪽, 종류, 공개 범위, 활동 개수(모집 중 · 예정 · 지난), 지우기. 지금은 공개 목록이라 숨긴 · 링크 전용 · 연 사람이 탈퇴한 프로그램은 나오지 않습니다(운영자용 조건과 이름 검색은 서버 fixabley/dearby-server#182, 병합되면 그 조건으로 바꾼다). 이름 거르기는 받은 쪽 안에서만 합니다. 숨기거나 링크 전용으로 바꾼 프로그램은 상세 주소로 엽니다(운영자 토큰이면 열린다).
+- 상세: 여는 쪽(조직이면 상위 조직 경로와 함께 조직 상세로 이어짐, 사용자가 연 프로그램이면 그 사람 이름), 종류 · 공개 범위 · 숨김 표시, 소개 · 태그 · 공식 사이트 · 커버 · 로고 · 브랜드 색 · 활동 개수 · 최근 활동 · 소개 세 칸. 화면 머리에 고치기 · 숨기기(숨김 풀기) · 지우기. 지우면 목록으로 돌아가고, 숨기면 그 자리에 남습니다.
+- 만들기 · 고치기: 여는 조직(필수, 확인된 조직을 서버 이름 검색 `q`로 찾는다. 결과는 "서울대학교 › 공과대학"처럼 상위 이름을 붙여 보인다) · 이름 · 종류(프로그램 · 이벤트 두 묶음) · 소개(한 줄 200자) · 공개 범위(공개 · 링크 전용) · 태그(태그 사전에서 10개까지, 붙인 순서) · 커버 · 로고 · 브랜드 색 · 공식 사이트(`https://`) · 소개 세 칸(이런 분께 추천해요 · 미리 알면 좋아요 · 얻어 가는 것: 한 줄에 하나, 10줄 · 줄마다 100자, 빈 줄은 버린다). 만들면 그 상세로 갑니다.
+  - 고치기는 전체 바꾸기라 늘 모든 칸을 보냅니다. 사용자가 연 프로그램은 조직 프로그램으로 바꿀 수 없어(서버 400) 여는 쪽을 읽기 전용으로 보이고 `organizationId: null`을 그대로 보냅니다. 어드민에서 만드는 프로그램은 늘 조직 프로그램입니다(조직 없이 만들면 운영자 본인이 연 사용자 프로그램이 된다).
+  - 커버(5MB) · 로고(2MB): png · jpeg · webp를 고르면 브라우저가 픽셀 크기를 재고(`createImageBitmap`, 서버는 이미지를 열지 않는다) 저장할 때 `POST /v1/uploads` → 저장소 `PUT` → `{uploadId, width, height}`로 보냅니다. 그대로 두면 받은 `{url, width, height}`를 다시 보내고, 지우면 `null`입니다. 다른 칸 오류로 저장이 실패해도 같은 파일은 다시 올리지 않습니다.
+  - 태그 사전을 만들고 고치는 화면은 아직 없습니다(태그는 서버 API로 넣는다).
+- 숨기기 · 숨김 풀기: 확인 대화상자로 묻고 `PUT` · `DELETE /v1/programs/{id}/hidden`. 숨기면 발견 · 홈 · 공개 조회에서 빠집니다.
+- 지우기: 확인 대화상자(빨강 채움). 활동이 있으면 409 `HAS_ACTIVITIES` "활동이 있어 지울 수 없어요…"입니다.
+- 안내: 409 `PROGRAM_NAME_TAKEN` "이 조직에 같은 이름의 프로그램이 있어요", `STORAGE_DISABLED` "지금은 이미지를 올릴 수 없어요", 업로드 실패(`UPLOAD_*`) · 502. 그 밖의 400은 서버 안내를 그대로 보입니다.
+- 썸네일(`entities/program`의 `ProgramLogo`): 프로그램 로고 → 조직이 보여 줄 로고(`logoUrl`) → 조직 `homepageDomain`의 Brandfetch 로고(`NEXT_PUBLIC_BRANDFETCH_CLIENT_ID`가 있을 때) → 조직 종류가 있으면 조직 아이콘 → 바탕색(프로그램 → 조직 → 기본 청록)에 조직 첫 글자. 사용자가 연 프로그램은 연 사람의 사진 → 첫 글자입니다. 불러오지 못한 그림은 다음으로 넘어갑니다.
 
 ## 배포 전에 할 일
 
