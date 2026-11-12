@@ -114,7 +114,7 @@ export function ActivitiesView({
           aria-label="활동 이름 찾기"
           maxLength={ACTIVITY_SEARCH_MAX}
           autoComplete="off"
-          className="h-11 max-w-sm rounded-md bg-muted px-4"
+          className="h-11 max-w-sm rounded-md border border-border px-4"
         />
         <ProgramFilter {...programFilter} />
       </div>

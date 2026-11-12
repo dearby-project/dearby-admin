@@ -173,7 +173,7 @@ export function ScheduleEditor({ form }: { form: ActivityForm }) {
         </ol>
       )}
       {viewTrack && (
-        <div className="flex flex-col gap-2 rounded-md bg-muted px-4 py-3">
+        <div className="flex flex-col gap-2 rounded-md border border-border px-4 py-3">
           <Text variant="caption" tone="muted">
             고르면 보이는 일정: {labels[viewTrack.key]}
           </Text>
@@ -299,7 +299,7 @@ function ScheduleRow({
               s.title = e.target.value;
             })
           }
-          className="h-11 min-w-48 flex-1 rounded-md bg-muted px-3"
+          className="h-11 min-w-48 flex-1 rounded-md border border-border px-3"
         />
         <RowActions
           name={name}
@@ -366,7 +366,7 @@ function ScheduleRow({
                 s.dateLabel = e.target.value;
               })
             }
-            className="h-11 w-40 rounded-md bg-muted px-3"
+            className="h-11 w-40 rounded-md border border-border px-3"
           />
         ) : (
           <div className="flex flex-col gap-2">

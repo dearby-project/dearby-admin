@@ -247,7 +247,7 @@ export function ProgramFields({ form }: { form: ProgramForm }) {
               aria-describedby={
                 problems.brandColor ? `${id}-color-help` : undefined
               }
-              className="flex-1 font-mono"
+              className="flex-1"
             />
             <input
               type="color"
