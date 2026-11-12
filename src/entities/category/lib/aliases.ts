@@ -1,4 +1,4 @@
-// 서버 규칙(job-category.md): 별칭은 20개까지, 하나는 앞뒤 공백을 지우고 30자까지, 한 줄
+// 서버 규칙(job-category.md · rank-category.md): 별칭은 20개까지, 하나는 앞뒤 공백을 지우고 30자까지, 한 줄
 export const ALIAS_MAX_COUNT = 20;
 export const ALIAS_MAX_LENGTH = 30;
 

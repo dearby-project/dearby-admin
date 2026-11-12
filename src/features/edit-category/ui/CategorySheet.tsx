@@ -22,18 +22,20 @@ import {
   ALIAS_MAX_COUNT,
   ALIAS_MAX_LENGTH,
   aliasesProblem,
-  createJobCategory,
-  JOB_CATEGORY_TREE_KEY,
+  CATEGORY_KIND_LABEL,
+  categoryTreeKey,
+  createCategory,
   nextPosition,
   parseAliases,
   selfAndDescendants,
-  updateJobCategory,
-  type JobCategoryInput,
-  type JobCategoryRow,
-} from '@/entities/job-category';
+  updateCategory,
+  type CategoryInput,
+  type CategoryKind,
+  type CategoryRow,
+} from '@/entities/category';
 import { isStaleError } from '@/shared/api';
 import { EditSheet } from '@/shared/ui';
-import { jobCategoryErrorMessage } from '../model/errors';
+import { categoryErrorMessage } from '../model/errors';
 
 // Radix Select는 빈 값을 받지 않아 맨 위 단계를 이 값으로 둔다
 const ROOT = 'root';
@@ -41,18 +43,20 @@ const ROOT = 'root';
 const NAME_MAX = 30;
 
 /**
- * 직무 분류 만들기 · 고치기 시트. editing을 주면 고치기(전체 바꾸기), 아니면 parentId 아래에 만들기다.
+ * 분류 만들기 · 고치기 시트(종류는 직무 · 직급). editing을 주면 고치기(전체 바꾸기), 아니면 parentId 아래에 만들기다.
  * 부모는 펼친 나무에서 고르고, 고치기에서는 자기 자신과 그 아래 분류를 뺀다(서버도 400으로 막는다)
  */
-export function JobCategorySheet({
+export function CategorySheet({
+  kind,
   rows,
   editing,
   parentId = null,
   title,
   trigger,
 }: {
-  rows: JobCategoryRow[];
-  editing?: JobCategoryRow;
+  kind: CategoryKind;
+  rows: CategoryRow[];
+  editing?: CategoryRow;
   parentId?: string | null;
   title: string;
   trigger: ReactNode;
@@ -65,7 +69,8 @@ export function JobCategorySheet({
       title={title}
       trigger={trigger}
     >
-      <JobCategoryForm
+      <CategoryForm
+        kind={kind}
         rows={rows}
         editing={editing}
         initialParentId={editing?.parentId ?? parentId}
@@ -75,14 +80,16 @@ export function JobCategorySheet({
   );
 }
 
-function JobCategoryForm({
+function CategoryForm({
+  kind,
   rows,
   editing,
   initialParentId,
   onDone,
 }: {
-  rows: JobCategoryRow[];
-  editing?: JobCategoryRow;
+  kind: CategoryKind;
+  rows: CategoryRow[];
+  editing?: CategoryRow;
   initialParentId: string | null;
   onDone: () => void;
 }) {
@@ -117,19 +124,20 @@ function JobCategoryForm({
     Number.isInteger(order) &&
     order >= 0;
 
+  const label = `${CATEGORY_KIND_LABEL[kind]} 분류`;
   const save = useMutation({
-    mutationFn: (input: JobCategoryInput) =>
+    mutationFn: (input: CategoryInput) =>
       editing
-        ? updateJobCategory(editing.node.id, input)
-        : createJobCategory(input),
+        ? updateCategory(kind, editing.node.id, input)
+        : createCategory(kind, input),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: JOB_CATEGORY_TREE_KEY });
-      toast(editing ? '직무 분류를 고쳤어요' : '직무 분류를 만들었어요');
+      await queryClient.invalidateQueries({ queryKey: categoryTreeKey(kind) });
+      toast(editing ? `${label}를 고쳤어요` : `${label}를 만들었어요`);
       onDone();
     },
     onError: (error) => {
       if (isStaleError(error))
-        void queryClient.invalidateQueries({ queryKey: JOB_CATEGORY_TREE_KEY });
+        void queryClient.invalidateQueries({ queryKey: categoryTreeKey(kind) });
     },
   });
 
@@ -231,11 +239,11 @@ function JobCategoryForm({
         className={aliasError ? '-mt-2 px-4 text-destructive' : '-mt-2 px-4'}
       >
         {aliasError ??
-          `직무를 찾을 때 쓰는 다른 이름이에요. 하나에 ${ALIAS_MAX_LENGTH}자, ${ALIAS_MAX_COUNT}개까지예요`}
+          `찾을 때 쓰는 다른 이름이에요. 하나에 ${ALIAS_MAX_LENGTH}자, ${ALIAS_MAX_COUNT}개까지예요`}
       </FieldDescription>
       {save.isError && (
         <Text variant="caption" tone="destructive" role="alert">
-          {jobCategoryErrorMessage(
+          {categoryErrorMessage(
             save.error,
             editing
               ? '고치지 못했어요. 다시 시도해 주세요'
