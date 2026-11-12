@@ -60,7 +60,9 @@ export function CategoriesView({
         actions={
           rows &&
           !error && (
+            // 열어 둔 채 뒤로 가기로 탭이 바뀌어도 이전 종류의 입력이 남지 않게 종류마다 새로 그린다
             <CategorySheet
+              key={kind}
               kind={kind}
               rows={rows}
               title={`${label} 만들기`}
