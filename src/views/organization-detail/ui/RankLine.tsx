@@ -3,7 +3,7 @@ import { Button, Skeleton } from '@dearby/design-system';
 import type { Organization } from '@/entities/organization';
 import type { OrganizationRank } from '@/entities/organization-rank';
 import { AttachRankSheet, DetachRank } from '@/features/edit-organization-rank';
-import { LoadError } from '@/shared/ui';
+import { LoadError, LoadingRegion } from '@/shared/ui';
 
 /** 조직 상세가 그릴 쓸 직급: 서버가 준 값에 한국어 이름 경로(직급 나무에서 찾은 "회사 › 사원")를 더한 것 */
 export type RankState = {
@@ -19,13 +19,20 @@ export type RankState = {
  * 조직에서 지금 쓰는 직급과 출처(상태 없음): 이 조직에 붙임(SELF) · 상위 조직에 붙임(ANCESTOR) · 종류 기본값(DEFAULT).
  * 이 조직에 직급을 붙이거나 바꾸고, 붙인 것이 있으면 뗀다
  */
-export function RankLine({
-  organization,
-  rank,
-}: {
+export function RankLine(props: RankLineProps) {
+  return (
+    <LoadingRegion loading={props.rank.loading}>
+      <RankContent {...props} />
+    </LoadingRegion>
+  );
+}
+
+type RankLineProps = {
   organization: Pick<Organization, 'id' | 'name' | 'kind' | 'verified'>;
   rank: RankState;
-}) {
+};
+
+function RankContent({ organization, rank }: RankLineProps) {
   if (rank.loading) return <Skeleton className="h-10 w-48" />;
   if (rank.error)
     return <LoadError message={rank.error} onRetry={rank.onRetry} />;
