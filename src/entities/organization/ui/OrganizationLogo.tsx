@@ -13,6 +13,7 @@ import { KindIcon } from './KindIcon';
 
 type Thumbnail = {
   logoUrl: string | null;
+  autoIconUrl?: string | null;
   homepageDomain: string | null;
   kind: OrganizationKind | null;
   initial: string;
@@ -20,7 +21,7 @@ type Thumbnail = {
 };
 
 /**
- * 조직 썸네일. 순서: 로고 → 홈페이지 도메인의 Brandfetch 아이콘(hotlink, fallback/404로 로고가 없으면 진짜 404를 받아 다음 단계로 넘어간다, 클라이언트 id가 있을 때) → 종류 아이콘 → 첫 글자.
+ * 조직 썸네일. 순서: 로고 → 서버가 홈페이지에서 받아 둔 자동 아이콘(autoIconUrl) → 회사(kind COMPANY)만 홈페이지 도메인의 Brandfetch 아이콘(hotlink, fallback/404로 로고가 없으면 진짜 404를 받아 다음 단계로 넘어간다, 클라이언트 id가 있을 때) → 종류 아이콘 → 첫 글자.
  * 이미지를 불러오지 못하면 다음 단계로 넘어간다. 로고 주소가 바뀌면 처음부터 다시 시도한다
  */
 export function OrganizationLogo({
@@ -30,7 +31,11 @@ export function OrganizationLogo({
 }: Thumbnail & { size?: 'md' | 'lg'; className?: string }) {
   const sources = [
     thumbnail.logoUrl,
-    thumbnail.homepageDomain && BRANDFETCH_CLIENT_ID
+    thumbnail.autoIconUrl ?? null,
+    // 학교 · 기관 · 동아리는 홈페이지 주소가 교육청 같은 공용 도메인이라 Brandfetch가 엉뚱한 로고를 돌려준다: 회사만
+    thumbnail.kind === 'COMPANY' &&
+    thumbnail.homepageDomain &&
+    BRANDFETCH_CLIENT_ID
       ? `https://cdn.brandfetch.io/${encodeURIComponent(thumbnail.homepageDomain)}/fallback/404/icon?c=${encodeURIComponent(BRANDFETCH_CLIENT_ID)}`
       : null,
   ].filter((source): source is string => source !== null);

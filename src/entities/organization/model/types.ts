@@ -77,8 +77,12 @@ export type OrganizationSummary = {
   initial: string;
   kind: OrganizationKind | null;
   homepageDomain: string | null;
+  /** 홈페이지에서 자동으로 받은 정사각 아이콘(없으면 상위 조직의 것, 서버 "로고 자동 받기") */
+  autoIconUrl?: string | null;
   /** 최상위부터 바로 위 상위 조직까지의 이름(최상위면 빈 목록) */
   ancestorNames: string[];
+  /** 지역("서울 중랑구" · "경기 수원시" · "세종"). 주소가 없으면 null이고 이전 서버는 칸이 없다. 같은 이름의 조직을 가르는 둘째 줄에 쓴다 */
+  region?: string | null;
 };
 
 /** 목록 항목(목록과 하위 조직 목록의 items). 요약에 하위 조직 수와 기업집단 여부가 더해진다(ancestors에는 없다) */

@@ -203,6 +203,7 @@ export function useOrganizationForm({
     },
     /** 로고가 없을 때 썸네일에 쓰는 칸: 입력 중인 종류 · 도메인 · 첫 글자 · 색을 바로 보인다 */
     thumbnail: {
+      autoIconUrl: editing?.autoIconUrl ?? null,
       homepageDomain: thumbnailDomain,
       kind: detail.kind || null,
       initial: initial.trim() || Array.from(name.trim())[0] || '',

@@ -36,6 +36,7 @@ export type ProgramOrganization = {
   initial: string;
   kind: OrganizationKind | null;
   homepageDomain: string | null;
+  autoIconUrl?: string | null;
   ancestors: { id: string; name: string }[];
 };
 
