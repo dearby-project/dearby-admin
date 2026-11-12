@@ -4,7 +4,7 @@ Dearby 운영자 화면입니다. [웹](https://github.com/fixabley/dearby-web)�
 
 ## 실행
 
-Node 22 이상이 필요합니다(CI는 22).
+Node 26 이상이 필요합니다(`package.json`의 `engines.node`가 `>=26`). 운영(Vercel)은 이 조건을 만족하는 판 가운데 Vercel이 제공하는 가장 높은 major를 쓰고, CI는 그와 같이 움직이도록 가장 높은 LTS(`lts/*`)의 최신 패치를 받습니다.
 
 ```sh
 npm ci                        # 디자인 시스템도 이때 받아 빌드한다
