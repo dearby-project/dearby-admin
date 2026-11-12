@@ -102,7 +102,7 @@ export function OrganizationFields({
               maxLength={7}
               autoComplete="off"
               aria-invalid={colorInvalid}
-              className="flex-1 font-mono"
+              className="flex-1"
             />
             <input
               type="color"

@@ -107,7 +107,7 @@ export function ProgramsView({
           aria-label="프로그램 이름 찾기"
           maxLength={100}
           autoComplete="off"
-          className="h-11 max-w-sm rounded-md bg-muted px-4"
+          className="h-11 max-w-sm rounded-md border border-border px-4"
         />
         <Segmented
           label="여는 쪽"

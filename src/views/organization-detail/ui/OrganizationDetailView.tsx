@@ -201,7 +201,7 @@ export function OrganizationDetailView({
                   className="size-4 rounded-sm border border-border"
                   style={{ backgroundColor: organization.brandColor }}
                 />
-                <span className="font-mono">{organization.brandColor}</span>
+                <span>{organization.brandColor}</span>
               </span>
             ) : (
               '없음'
@@ -296,7 +296,7 @@ function detailItems(organization: Organization) {
   if (homepageDomain)
     items.push({
       label: '홈페이지',
-      value: <span className="font-mono">{homepageDomain}</span>,
+      value: <span>{homepageDomain}</span>,
     });
   if (address?.road) items.push({ label: '도로명 주소', value: address.road });
   if (address?.lot) items.push({ label: '지번 주소', value: address.lot });
@@ -304,7 +304,7 @@ function detailItems(organization: Organization) {
     items.push({
       label: '좌표',
       value: (
-        <span className="font-mono">
+        <span>
           {coordinates.latitude}, {coordinates.longitude}
         </span>
       ),
@@ -312,7 +312,7 @@ function detailItems(organization: Organization) {
   for (const { source, value } of organization.identifiers)
     items.push({
       label: IDENTIFIER_LABELS[source],
-      value: <span className="font-mono">{value}</span>,
+      value: <span>{value}</span>,
     });
   for (const {
     kind: designation,

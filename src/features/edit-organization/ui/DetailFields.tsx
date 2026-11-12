@@ -111,7 +111,6 @@ export function DetailFields({
             placeholder="samsung.com"
             maxLength={253}
             autoComplete="off"
-            className="font-mono"
           />
         </Field>
         <Field>
@@ -144,7 +143,6 @@ export function DetailFields({
               inputMode="decimal"
               placeholder="37.5665"
               autoComplete="off"
-              className="font-mono"
             />
           </Field>
           <Field>
@@ -156,7 +154,6 @@ export function DetailFields({
               inputMode="decimal"
               placeholder="126.978"
               autoComplete="off"
-              className="font-mono"
             />
           </Field>
         </div>

@@ -64,7 +64,7 @@ function Frames({
     <AvatarRoot
       className={cn(
         size === 'lg' ? 'size-16' : 'size-10',
-        'flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted',
+        'flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-accent',
         className,
       )}
     >

@@ -214,7 +214,7 @@ export function ProgramDetailView({
                   className="size-4 rounded-sm border border-border"
                   style={{ backgroundColor: program.brandColor }}
                 />
-                <span className="font-mono">{program.brandColor}</span>
+                <span>{program.brandColor}</span>
               </span>
             ) : (
               '없음'

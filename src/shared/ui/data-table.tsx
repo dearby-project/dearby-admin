@@ -19,7 +19,7 @@ export function DataTable({
       <table className="w-full border-collapse text-left text-body">
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="bg-muted">
+          <tr className="border-b border-border">
             {columns.map((column) => (
               <th
                 key={column.label}

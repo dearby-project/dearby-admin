@@ -92,7 +92,7 @@ export function OrganizationsView({
           placeholder="조직 이름 찾기"
           aria-label="조직 이름 찾기"
           autoComplete="off"
-          className="h-11 rounded-md bg-muted px-4"
+          className="h-11 rounded-md border border-border px-4"
         />
       </div>
       <LoadingRegion loading={loading}>

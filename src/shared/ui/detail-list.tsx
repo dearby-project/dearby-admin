@@ -7,7 +7,7 @@ export function DetailList({
   items: { label: string; value: ReactNode }[];
 }) {
   return (
-    <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-md bg-muted px-4 py-3 text-body">
+    <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-md border border-border px-4 py-3 text-body">
       {items.map((item) => (
         <div key={item.label} className="contents">
           <dt className="text-muted-foreground">{item.label}</dt>

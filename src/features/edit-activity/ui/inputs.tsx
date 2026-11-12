@@ -94,7 +94,7 @@ export function DateTimeInputs({
               : { ...value, date: e.target.value },
           )
         }
-        className="h-11 w-auto min-w-40 rounded-md bg-muted px-3"
+        className="h-11 w-auto min-w-40 rounded-md border border-border px-3"
       />
       {value.date !== '' && (
         <>

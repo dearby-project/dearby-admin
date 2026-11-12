@@ -57,7 +57,7 @@ export function RowFields({
                   })
                 }
                 autoComplete="off"
-                className="min-w-0 flex-1 font-mono"
+                className="min-w-0 flex-1"
               />
               <Button
                 type="button"
@@ -127,7 +127,7 @@ export function RowFields({
                 maxLength={4}
                 placeholder="2026"
                 autoComplete="off"
-                className="w-24 shrink-0 font-mono"
+                className="w-24 shrink-0"
               />
               <Input
                 aria-label={`연도별 표시 ${index + 1} 출처 주소`}

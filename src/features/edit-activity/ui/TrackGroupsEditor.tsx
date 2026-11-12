@@ -137,7 +137,7 @@ function GroupCard({
               g.name = e.target.value;
             })
           }
-          className="h-11 min-w-40 flex-1 rounded-md bg-muted px-3"
+          className="h-11 min-w-40 flex-1 rounded-md border border-border px-3"
         />
         <Select
           value={group.label}
@@ -263,7 +263,7 @@ function TrackRow({
   ];
 
   return (
-    <div className="flex flex-col gap-3 rounded-md bg-muted px-3 py-2">
+    <div className="flex flex-col gap-3 rounded-md border border-border px-3 py-2">
       <div className="flex flex-wrap items-center gap-2">
         <Input
           aria-label={`${label} 이름`}
