@@ -34,7 +34,7 @@ export function ImageField({
         )}
       >
         {url && (
-          // eslint-disable-next-line @next/next/no-img-element -- 미리 보기(blob 주소)와 저장소 주소라 Next 이미지 최적화를 거치지 않는다
+          // oxlint-disable-next-line nextjs/no-img-element -- 미리 보기(blob 주소)와 저장소 주소라 Next 이미지 최적화를 거치지 않는다
           <img
             src={url}
             alt=""

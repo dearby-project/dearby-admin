@@ -185,7 +185,7 @@ export function ProgramDetailView({
             label: '커버',
             value: program.cover ? (
               <span className="flex flex-col gap-1">
-                {/* eslint-disable-next-line @next/next/no-img-element -- 저장소 주소라 Next 이미지 최적화를 거치지 않는다 */}
+                {/* oxlint-disable-next-line nextjs/no-img-element -- 저장소 주소라 Next 이미지 최적화를 거치지 않는다 */}
                 <img
                   src={program.cover.url}
                   alt=""

@@ -1,6 +1,6 @@
 # dearby-admin
 
-Dearby 운영자 화면입니다. [웹](https://github.com/fixabley/dearby-web)과 같은 스택(Next.js App Router, [디자인 시스템](https://github.com/fixabley/dearby-design-system) 고정 커밋, 화면 상태 Zustand, 서버 데이터 TanStack Query)과 같은 규칙(FSD, Prettier 80, ESLint, 커밋 훅, CI)을 씁니다.
+Dearby 운영자 화면입니다. [웹](https://github.com/fixabley/dearby-web)과 같은 스택(Next.js App Router, [디자인 시스템](https://github.com/fixabley/dearby-design-system) 고정 커밋, 화면 상태 Zustand, 서버 데이터 TanStack Query)과 같은 규칙(FSD, Prettier 80, Oxlint, 커밋 훅, CI)을 씁니다.
 
 ## 실행
 
@@ -18,7 +18,7 @@ npm run dev                   # http://localhost:3001
 | --- | --- |
 | `npm run dev` | 개발 서버(3001) |
 | `npm run build` · `npm start` | 운영 빌드와 실행(3001) |
-| `npm run lint` | ESLint(eslint-config-next, FSD 계층 방향) |
+| `npm run lint` | Oxlint(`.oxlintrc.json`: Next · React 훅 · React 컴파일러 · 접근성 · TypeScript 규칙, FSD 계층 방향) |
 | `npm run format` | Prettier로 모양을 고쳐 쓴다 |
 | `npm run format:check` | 모양만 확인한다(CI · 커밋 훅) |
 | `npm run typecheck` | Next 경로 타입을 만든 뒤 tsc 검사 |
@@ -94,7 +94,7 @@ src/
 
 - 웹에서 가져온 것(같은 방식이어야 해서): 로그인 BFF(`src/app/api/auth`), `entities/session`(세션 · refresh · `authorizedFetch`), 애플 · 구글 버튼과 디스코드 PKCE 흐름(`features/auth`의 `AppleButton` · `GoogleButton` · `lib/apple-id` · `model/discord` · `model/errors`, 구글은 One Tap을 뺀 판), `shared/lib`의 `pkce` · `gis`(로그인 부분만) · `use-is-dark`, `shared/ui`의 `LoadingRegion` · `LoadError`, `ConfirmDialog` 모양. 설정 파일과 `package-lock.json`도 웹 것입니다.
 
-- 계층은 아래로만 참조합니다: shared < entities < features < widgets < views < app. 위 계층을 `@/`로 부르면 ESLint가 막습니다(웹과 같은 `eslint.config.mjs`).
+- 계층은 아래로만 참조합니다: shared < entities < features < widgets < views < app. 위 계층을 `@/`로 부르면 Oxlint가 막습니다(`.oxlintrc.json`의 `overrides`).
 - 조각마다 `index.ts`로 바깥에 쓸 것만 내보냅니다.
 - 부품 · 토큰 · 글꼴 · 다크 모드는 디자인 시스템 것을 그대로 씁니다. 디자인 시스템에 없는 것만 `shared/ui`에 최소로 둡니다: 목록 표(`DataTable`, 표 부품이 없다), 상세(`DetailList`), 화면 머리(`PageHeader`). 편집 시트(`EditSheet`)와 확인 대화상자(`ConfirmDialog`)는 디자인 시스템 `Dialog` · `SheetHeader`를 조립한 것이고 웹의 넓은 화면 시트 · 확인 대화상자와 같은 모양입니다.
 - 화면 모드는 시스템 설정만 따릅니다(`shared/lib`의 `ThemeScript` · `ThemeSync`가 문서 루트에 `.dk`를 붙이고 뗀다). 웹의 화면 모드 고르기는 두지 않았습니다.
