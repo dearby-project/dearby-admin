@@ -92,8 +92,11 @@ export function useOrganizationsPage() {
     counts: Object.fromEntries(
       CATEGORIES.map((item, index) => [item.id, counted[index]]),
     ) as Record<string, number | undefined>,
-    selectCategory: (next: Category) =>
-      change((live) => withCategory(live, next), 'push'),
+    // 지금 갈래를 다시 누르면 기록을 쌓지 않고 펼친 나무도 그대로 둔다
+    selectCategory: (next: Category) => {
+      if (next.id !== category.id)
+        change((live) => withCategory(live, next), 'push');
+    },
     opened: new Set(opened),
     toggle: (id: string) =>
       change((live) => {

@@ -38,10 +38,7 @@ export function CategoryNav({
                     : 'border-border text-foreground hover:bg-accent/40',
                 )}
               >
-                <span className="lg:hidden">
-                  {category.chipLabel ?? category.label}
-                </span>
-                <span className="hidden lg:inline">{category.label}</span>
+                {category.label}
                 {counts[category.id] !== undefined && (
                   <span
                     className={cn(

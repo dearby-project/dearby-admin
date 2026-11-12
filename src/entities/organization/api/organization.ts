@@ -72,7 +72,11 @@ export function useOrganizations(
     queryKey: [...LIST_KEY, q.trim(), page, size, filter],
     queryFn: () =>
       authorizedFetch<OrganizationPage>(listPath(true, q, page, size, filter)),
-    placeholderData: keepPreviousData,
+    // 검색 결과와 최상위 목록은 모양이 달라(나무 줄 · 평평한 줄) 서로의 자리표시로 그리지 않는다
+    placeholderData: (previous, previousQuery) =>
+      previousQuery && (previousQuery.queryKey[2] === '') === (q.trim() === '')
+        ? previous
+        : undefined,
   });
 }
 
@@ -105,10 +109,14 @@ export function useOrganizationCounts(filters: OrganizationFilter[]) {
       queryFn: () =>
         authorizedFetch<OrganizationPage>(listPath(true, '', 0, 1, filter)),
       select: (page: OrganizationPage) => page.totalCount,
+      staleTime: SIDE_STALE_MS,
     })),
     combine: (results) => results.map((result) => result.data),
   });
 }
+
+/** 나무의 가지와 갈래 개수는 창으로 돌아올 때마다 다시 받지 않는다(쓰기 뒤 다시 받기는 이 값과 상관없이 걸린다) */
+const SIDE_STALE_MS = 30_000;
 
 /** 나무 화면이 한 번에 불러오는 하위 조직 수 */
 const BRANCH_SIZE = 50;
@@ -125,6 +133,7 @@ export function useOrganizationBranch(id: string) {
         `/v1/organizations/${id}/children?page=${pageParam}&size=${BRANCH_SIZE}`,
       ),
     initialPageParam: 0,
+    staleTime: SIDE_STALE_MS,
     getNextPageParam: (last, pages) =>
       pages.length * BRANCH_SIZE < last.totalCount ? pages.length : undefined,
   });

@@ -9,8 +9,6 @@ import {
 export type Category = {
   id: string;
   label: string;
-  /** 좁은 화면 칩에서 쓰는 이름(학교 아래라는 들여쓰기가 없어 "기타"만으로는 무엇의 기타인지 모른다) */
-  chipLabel?: string;
   filter: OrganizationFilter;
   depth: 0 | 1;
 };
@@ -42,7 +40,6 @@ export const CATEGORIES: Category[] = [
   ...SCHOOL_CATEGORIES.map((id): Category => ({
     id,
     label: SCHOOL_CATEGORY_LABELS[id],
-    chipLabel: id === 'OTHER' ? '기타 학교' : undefined,
     filter: { schoolCategory: id },
     depth: 1,
   })),

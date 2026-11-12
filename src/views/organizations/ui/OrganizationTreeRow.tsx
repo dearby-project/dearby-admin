@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Button, Icon, Text } from '@dearby/design-system';
+import { Button, cn, Icon, Text } from '@dearby/design-system';
 import {
   OrganizationLogo,
   OrganizationName,
@@ -7,7 +7,7 @@ import {
 } from '@/entities/organization';
 import { DeleteOrganization } from '@/features/review-organization';
 import { DataCell, DataRow } from '@/shared/ui';
-import { indentOf } from '../lib/indent';
+import { depthStyle, INDENT_CLASS } from '../lib/indent';
 
 /** 나무에서 어떤 줄 위의 조직(가장 위가 앞) */
 export type TrailItem = { id: string; name: string };
@@ -36,8 +36,8 @@ export function OrganizationTreeRow({
     <DataRow>
       <DataCell header>
         <div
-          className="flex items-center gap-1"
-          style={{ marginLeft: indentOf(depth) }}
+          className={cn('flex items-center gap-1', INDENT_CLASS)}
+          style={depthStyle(depth)}
         >
           {onToggle && (
             <span className="grid size-8 shrink-0 place-items-center">

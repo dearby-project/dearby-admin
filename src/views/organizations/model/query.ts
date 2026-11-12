@@ -44,10 +44,15 @@ export function withOpened(
   return next;
 }
 
+/** 주소로 받는 쪽 번호의 상한(50개씩 50만 곳): 터무니없는 값은 첫 쪽으로 본다 */
+const PAGE_MAX = 10_000;
+
 /** 주소 쿼리 `page`(1부터, 없으면 1쪽)에서 최상위 목록의 쪽(0부터)을 읽는다 */
 export function pageOf(params: URLSearchParams): number {
   const page = Number(params.get('page'));
-  return Number.isInteger(page) && page > 1 ? page - 1 : 0;
+  return Number.isSafeInteger(page) && page > 1 && page <= PAGE_MAX
+    ? page - 1
+    : 0;
 }
 
 /** 쪽(0부터)을 주소 쿼리에 쓴다. 첫 쪽이면 `page`를 지운다 */
