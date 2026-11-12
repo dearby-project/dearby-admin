@@ -19,7 +19,7 @@ import {
 } from '@/shared/ui';
 import type { Category } from '../model/categories';
 import { CategoryNav } from './CategoryNav';
-import { OrganizationBranch } from './OrganizationBranch';
+import { OrganizationNode } from './OrganizationBranch';
 import { OrganizationTreeRow } from './OrganizationTreeRow';
 
 const COLUMNS = [
@@ -153,37 +153,6 @@ export function OrganizationsView({
           <Pager page={page} pages={pages} onChange={onPage} />
         </div>
       </div>
-    </>
-  );
-}
-
-/** 최상위 조직 한 줄과, 펼쳐져 있으면 그 아래 가지 */
-function OrganizationNode({
-  organization,
-  opened,
-  onToggle,
-}: {
-  organization: OrganizationPage['items'][number];
-  opened: ReadonlySet<string>;
-  onToggle: (id: string) => void;
-}) {
-  const expanded = opened.has(organization.id);
-  return (
-    <>
-      <OrganizationTreeRow
-        organization={organization}
-        expanded={expanded}
-        onToggle={onToggle}
-      />
-      {expanded && organization.childCount > 0 && (
-        <OrganizationBranch
-          parentId={organization.id}
-          depth={1}
-          trail={[{ id: organization.id, name: organization.name }]}
-          opened={opened}
-          onToggle={onToggle}
-        />
-      )}
     </>
   );
 }

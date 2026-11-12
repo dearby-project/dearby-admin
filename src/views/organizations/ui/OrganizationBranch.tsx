@@ -48,9 +48,9 @@ export function OrganizationBranch({
   return (
     <>
       {branch.items.map((child) => (
-        <BranchItem
+        <OrganizationNode
           key={child.id}
-          child={child}
+          organization={child}
           depth={depth}
           trail={trail}
           opened={opened}
@@ -112,36 +112,37 @@ export function OrganizationBranch({
   );
 }
 
-function BranchItem({
-  child,
-  depth,
-  trail,
+/** 조직 한 줄과, 펼쳐져 있으면 그 아래 가지. 최상위 줄은 depth 0 · 빈 trail로 부른다 */
+export function OrganizationNode({
+  organization,
+  depth = 0,
+  trail = [],
   opened,
   onToggle,
 }: {
-  child: OrganizationListItem;
-  depth: number;
-  trail: TrailItem[];
+  organization: OrganizationListItem;
+  depth?: number;
+  trail?: TrailItem[];
   opened: ReadonlySet<string>;
   onToggle: (id: string) => void;
 }) {
-  const expanded = opened.has(child.id);
+  const expanded = opened.has(organization.id);
   // 서버는 순환을 막지만 다른 운영자가 그사이 옮겼다면 묵은 화면이 위 조직을 다시 가리킬 수 있다: 위에 있는 조직은 펼치지 않는다
-  const cyclic = trail.some((item) => item.id === child.id);
+  const cyclic = trail.some((item) => item.id === organization.id);
   return (
     <>
       <OrganizationTreeRow
-        organization={child}
+        organization={organization}
         depth={depth}
         trail={trail}
         expanded={expanded && !cyclic}
         onToggle={cyclic ? undefined : onToggle}
       />
-      {expanded && !cyclic && child.childCount > 0 && (
+      {expanded && !cyclic && organization.childCount > 0 && (
         <OrganizationBranch
-          parentId={child.id}
+          parentId={organization.id}
           depth={depth + 1}
-          trail={[...trail, { id: child.id, name: child.name }]}
+          trail={[...trail, { id: organization.id, name: organization.name }]}
           opened={opened}
           onToggle={onToggle}
         />
