@@ -16,6 +16,7 @@ import {
 } from '@dearby/design-system';
 import {
   PHASE_LABELS,
+  repeatSummary,
   STATUS_KIND_LABELS,
   type SchedulePhase,
   type StatusOptionKind,
@@ -388,10 +389,31 @@ function ScheduleRow({
           </div>
         )}
       </div>
+      <Extras schedule={schedule} />
       {schedule.phase === 'SELECTION' && (
         <StatusOptions schedule={schedule} name={name} form={form} />
       )}
     </div>
+  );
+}
+
+/** 반복 · 장소 · 온라인 링크: 이 화면이 고치지 않는 칸이라 읽기만 한다(저장하면 그대로 다시 보낸다) */
+function Extras({ schedule }: { schedule: DraftSchedule }) {
+  const place = schedule.place
+    ? [schedule.place.name, schedule.place.short ?? schedule.place.address]
+        .filter(Boolean)
+        .join(' ')
+    : '';
+  const items = [
+    schedule.repeat && `반복 ${repeatSummary(schedule.repeat)}`,
+    place && `장소 ${place}`,
+    schedule.onlineUrl && `링크 ${schedule.onlineUrl}`,
+  ].filter(Boolean);
+  if (items.length === 0) return null;
+  return (
+    <Text variant="caption" tone="muted" className="break-all">
+      {items.join(' · ')}
+    </Text>
   );
 }
 

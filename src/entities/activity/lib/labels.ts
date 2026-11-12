@@ -2,7 +2,9 @@ import type {
   JoinMode,
   RecruitmentStatus,
   SchedulePhase,
+  ScheduleRepeat,
   StatusOptionKind,
+  Weekday,
   TrackGroupLabel,
   TrackIcon,
 } from '../model/types';
@@ -52,3 +54,41 @@ export const labelOf = <K extends string>(
   labels: Record<K, string>,
   value: string,
 ) => labels[value as K] ?? value;
+
+const WEEKDAY_LABELS: Record<Weekday, string> = {
+  SUNDAY: '일',
+  MONDAY: '월',
+  TUESDAY: '화',
+  WEDNESDAY: '수',
+  THURSDAY: '목',
+  FRIDAY: '금',
+  SATURDAY: '토',
+};
+const UNIT = {
+  DAILY: ['매일', '일'],
+  WEEKLY: ['매주', '주'],
+  MONTHLY: ['매월', '개월'],
+  YEARLY: ['매년', '년'],
+} as const;
+
+/** 반복 한 줄 요약: "2주마다 월·목 · 2026-12-31까지 · 1일 건너뜀" */
+export function repeatSummary(repeat: ScheduleRepeat) {
+  const [every, unit] = UNIT[repeat.frequency];
+  const parts = [repeat.interval > 1 ? `${repeat.interval}${unit}마다` : every];
+  if (repeat.weekdays?.length)
+    parts.push(repeat.weekdays.map((d) => WEEKDAY_LABELS[d]).join('·'));
+  const { monthly } = repeat;
+  if (monthly) {
+    const day =
+      'day' in monthly
+        ? `${monthly.day}일`
+        : `${monthly.nth === -1 ? '마지막' : `${monthly.nth}째`} ${WEEKDAY_LABELS[monthly.weekday]}요일`;
+    parts.push(repeat.month ? `${repeat.month}월 ${day}` : day);
+  }
+  const tail = [parts.join(' ')];
+  if (repeat.until) tail.push(`${repeat.until}까지`);
+  else if (repeat.count) tail.push(`${repeat.count}회`);
+  if (repeat.skipDates.length)
+    tail.push(`건너뛸 날 ${repeat.skipDates.length}개`);
+  return tail.join(' · ');
+}

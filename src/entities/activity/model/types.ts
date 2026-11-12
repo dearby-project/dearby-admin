@@ -23,6 +23,28 @@ export type StatusOption = {
   label: string;
 };
 
+export type Weekday =
+  | 'SUNDAY'
+  | 'MONDAY'
+  | 'TUESDAY'
+  | 'WEDNESDAY'
+  | 'THURSDAY'
+  | 'FRIDAY'
+  | 'SATURDAY';
+
+/** 반복 규칙(서버 활동 API "반복"). 이 화면은 편집하지 않고 받은 그대로 다시 보낸다 */
+export type ScheduleRepeat = {
+  frequency: 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
+  interval: number;
+  weekdays: Weekday[] | null;
+  monthly: { day: number } | { nth: number; weekday: Weekday } | null;
+  month: number | null;
+  /** yyyy-MM-dd */
+  until: string | null;
+  count: number | null;
+  skipDates: string[];
+};
+
 /** 일정. from과 dateLabel 가운데 꼭 하나만 있다 */
 export type Schedule = {
   id?: string;
@@ -32,6 +54,11 @@ export type Schedule = {
   to: DateTime | null;
   dateLabel: string | null;
   statusOptions: StatusOption[];
+  place: Place | null;
+  onlineUrl: string | null;
+  repeat: ScheduleRepeat | null;
+  /** 응답만: 펼친 가까운 회차. 요청에는 싣지 않는다 */
+  occurrences?: { from: DateTime; to?: DateTime | null }[] | null;
 };
 
 /** 항목 일정: replaces는 대신하는 기본 일정의 자리(같은 본문 schedules, 0부터), null이면 더하는 일정 */

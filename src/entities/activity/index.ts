@@ -17,6 +17,7 @@ export {
   labelOf,
   PHASE_LABELS,
   RECRUITMENT_STATUS_LABELS,
+  repeatSummary,
   STATUS_KIND_LABELS,
   TRACK_ICON_LABELS,
 } from './lib/labels';
@@ -32,6 +33,8 @@ export type {
   Place,
   Schedule,
   SchedulePhase,
+  ScheduleRepeat,
+  Weekday,
   StatusOptionKind,
   TrackGroupLabel,
   TrackIcon,

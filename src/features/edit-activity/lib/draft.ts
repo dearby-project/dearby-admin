@@ -7,6 +7,7 @@ import type {
   Place,
   Schedule,
   SchedulePhase,
+  ScheduleRepeat,
   StatusOptionKind,
   TrackGroupLabel,
   TrackIcon,
@@ -45,6 +46,10 @@ export type DraftSchedule = {
   from: DraftDateTime;
   to: DraftDateTime;
   options: DraftOption[];
+  /** 이 화면이 편집하지 않는 칸: 받은 그대로 들고 있다가 저장 때 다시 보낸다(고치기는 전체 바꾸기라 빼면 지워진다) */
+  place: Place | null;
+  onlineUrl: string | null;
+  repeat: ScheduleRepeat | null;
 };
 
 /** 항목 일정: replaces는 대신하는 기본 일정의 key(null이면 기본 일정에 더하는 일정) */
@@ -169,6 +174,9 @@ const fromSchedule = (schedule: Schedule): DraftSchedule => ({
     key: option.id ?? newKey(),
     ...option,
   })),
+  place: schedule.place ?? null,
+  onlineUrl: schedule.onlineUrl ?? null,
+  repeat: schedule.repeat ?? null,
 });
 
 export const newSchedule = (phase: SchedulePhase): DraftSchedule => ({
@@ -180,6 +188,9 @@ export const newSchedule = (phase: SchedulePhase): DraftSchedule => ({
   from: EMPTY_DATE_TIME,
   to: EMPTY_DATE_TIME,
   options: [],
+  place: null,
+  onlineUrl: null,
+  repeat: null,
 });
 
 /** 상태 선택지 하나 더하기: 통과 · 탈락이 없으면 그것부터(이름도 채운다), 다음은 그 밖 */
@@ -353,6 +364,14 @@ function toSchedule(schedule: DraftSchedule): Schedule {
             label: option.label.trim(),
           }))
         : [],
+    // occurrences는 응답 전용이라 보내지 않는다
+    place: schedule.place,
+    onlineUrl: schedule.onlineUrl,
+    // 반복은 날짜가 있는 활동 일정에만 달 수 있다(아니면 400). 전환한 일정은 보낼 때만 뺀다: 되돌리면 초안의 값이 다시 간다
+    repeat:
+      schedule.phase === 'ACTIVITY' && !schedule.undated
+        ? schedule.repeat
+        : null,
   };
 }
 
