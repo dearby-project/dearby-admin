@@ -1,10 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import type {
-  Organization,
-  OrganizationSummary,
-} from '@/entities/organization';
+import type { Organization, OrganizationChoice } from '@/entities/organization';
 import { EditSheet } from '@/shared/ui';
 import { useOrganizationForm } from '../model/useOrganizationForm';
 import { OrganizationFields } from './OrganizationFields';
@@ -17,7 +14,7 @@ export function OrganizationSheet({
   trigger,
 }: {
   editing?: Organization;
-  parent?: OrganizationSummary;
+  parent?: OrganizationChoice;
   title: string;
   trigger: ReactNode;
 }) {
@@ -44,7 +41,7 @@ function OrganizationForm({
   onDone,
 }: {
   editing?: Organization;
-  parent?: OrganizationSummary;
+  parent?: OrganizationChoice;
   onDone: () => void;
 }) {
   const form = useOrganizationForm({ editing, parent, onDone });

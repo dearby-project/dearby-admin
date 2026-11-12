@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from '@dearby/design-system';
+import type { OrganizationChoice } from '@/entities/organization';
 import {
   createProgram,
   IMAGE_MAX_BYTES,
@@ -33,8 +34,11 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const IMAGE_SIDE_MAX = 20000;
 const HTTPS = /^https:\/\/[^\s\p{Cc}]+$/u;
 
-/** 고른 여는 조직(폼에 보일 이름까지) */
-export type PickedOrganization = { id: string; name: string };
+/** 고른 여는 조직(폼에 보일 이름과 상위 사슬 · 기업집단 여부까지). 프로그램 응답의 조직에는 기업집단 여부가 없어 고칠 때의 처음 값에는 없다 */
+export type PickedOrganization = Pick<
+  OrganizationChoice,
+  'id' | 'name' | 'ancestorNames' | 'isBusinessGroup'
+>;
 
 /** 커버 · 로고 칸의 선택: 지금 그림 그대로 · 지우기 · 새 파일(잰 크기와 함께) */
 export type ImageChoice =
@@ -145,7 +149,11 @@ export function useProgramForm({
   const userProgram = editing !== undefined && editing.organization === null;
   const [organization, setOrganization] = useState<PickedOrganization | null>(
     editing?.organization
-      ? { id: editing.organization.id, name: editing.organization.name }
+      ? {
+          id: editing.organization.id,
+          name: editing.organization.name,
+          ancestorNames: editing.organization.ancestors.map((a) => a.name),
+        }
       : null,
   );
   const [name, setName] = useState(editing?.name ?? '');

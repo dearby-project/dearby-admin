@@ -11,7 +11,7 @@ import {
 } from '@dearby/design-system';
 import {
   OrganizationName,
-  type OrganizationSummary,
+  type OrganizationListItem,
 } from '@/entities/organization';
 import { LoadError } from '@/shared/ui';
 import type { PickedOrganization } from '../model/useProgramForm';
@@ -43,7 +43,7 @@ export function OrganizationPicker({
   onOpenChange: (open: boolean) => void;
   query: string;
   onQuery: (query: string) => void;
-  items: OrganizationSummary[];
+  items: OrganizationListItem[];
   pending: boolean;
   searched: boolean;
   error: string | null;
@@ -63,9 +63,16 @@ export function OrganizationPicker({
         className="justify-between font-normal"
         onClick={() => onOpenChange(!open)}
       >
-        <span className="min-w-0 truncate">
-          {selected?.name ?? '조직을 골라 주세요'}
-        </span>
+        {selected ? (
+          <OrganizationName
+            name={selected.name}
+            ancestorNames={selected.ancestorNames}
+            isBusinessGroup={selected.isBusinessGroup}
+            truncate
+          />
+        ) : (
+          <span className="min-w-0 truncate">조직을 골라 주세요</span>
+        )}
         <Icon name={open ? 'chevronDown' : 'chevronRight'} size={16} />
       </Button>
       {open && (
@@ -103,7 +110,12 @@ export function OrganizationPicker({
                   key={item.id}
                   value={item.id}
                   onSelect={() => {
-                    onSelect({ id: item.id, name: item.name });
+                    onSelect({
+                      id: item.id,
+                      name: item.name,
+                      ancestorNames: item.ancestorNames,
+                      isBusinessGroup: item.isBusinessGroup,
+                    });
                     onOpenChange(false);
                     document.getElementById(id)?.focus();
                   }}
@@ -112,6 +124,7 @@ export function OrganizationPicker({
                     <OrganizationName
                       name={item.name}
                       ancestorNames={item.ancestorNames}
+                      isBusinessGroup={item.isBusinessGroup}
                     />
                   </span>
                   {selected?.id === item.id && (
