@@ -12,10 +12,9 @@ import {
   Text,
 } from '@dearby/design-system';
 import {
-  chainLabel,
   OrganizationName,
+  type OrganizationChoice,
   type OrganizationPage,
-  type OrganizationSummary,
 } from '@/entities/organization';
 import { LoadError } from '@/shared/ui';
 
@@ -39,7 +38,7 @@ export function ParentPicker({
   id: string;
   /** 칸 이름 글자(label)의 id: 버튼 이름에 고른 값을 함께 읽히려고 쓴다 */
   labelId: string;
-  selected: OrganizationSummary | null;
+  selected: OrganizationChoice | null;
   /** 입력한 검색어와 그 변경 */
   search: string;
   onSearch: (value: string) => void;
@@ -47,11 +46,11 @@ export function ParentPicker({
   pending: boolean;
   error: string | null;
   excludeId?: string;
-  onSelect: (organization: OrganizationSummary | null) => void;
+  onSelect: (organization: OrganizationChoice | null) => void;
   onRetry: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const choose = (organization: OrganizationSummary | null) => {
+  const choose = (organization: OrganizationChoice | null) => {
     onSelect(organization);
     setOpen(false);
   };
@@ -68,11 +67,16 @@ export function ParentPicker({
         className="justify-between font-normal"
         onClick={() => setOpen((value) => !value)}
       >
-        <span className="min-w-0 truncate">
-          {selected
-            ? chainLabel(selected.ancestorNames, selected.name)
-            : '없음 (최상위 조직)'}
-        </span>
+        {selected ? (
+          <OrganizationName
+            name={selected.name}
+            ancestorNames={selected.ancestorNames}
+            isBusinessGroup={selected.isBusinessGroup}
+            truncate
+          />
+        ) : (
+          <span className="min-w-0 truncate">없음 (최상위 조직)</span>
+        )}
         <Icon name={open ? 'chevronDown' : 'chevronRight'} size={16} />
       </Button>
       {open &&
@@ -127,6 +131,8 @@ export function ParentPicker({
                         <OrganizationName
                           name={item.name}
                           ancestorNames={item.ancestorNames}
+                          isBusinessGroup={item.isBusinessGroup}
+                          region={item.region}
                         />
                       </span>
                       {selected?.id === item.id && (

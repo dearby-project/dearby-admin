@@ -19,6 +19,7 @@ import {
   OrganizationName,
   useOrganizationSearch,
   type OrganizationPage,
+  type OrganizationListItem,
   type OrganizationSummary,
   organizationErrorMessage,
 } from '@/entities/organization';
@@ -76,7 +77,7 @@ function MergeForm({
   const verified = useOrganizationSearch(q, true);
   const unverified = useOrganizationSearch(q, false);
   const [target, setTarget] = useState<{
-    item: OrganizationSummary;
+    item: OrganizationListItem;
     verified: boolean;
   } | null>(null);
   const merge = useOrganizationAction(
@@ -90,7 +91,7 @@ function MergeForm({
     heading: string;
     isVerified: boolean;
     query: typeof verified;
-    items: OrganizationSummary[];
+    items: OrganizationListItem[];
   }[] = [
     {
       heading: '확인된 조직',
@@ -161,6 +162,8 @@ function MergeForm({
                             <OrganizationName
                               name={item.name}
                               ancestorNames={item.ancestorNames}
+                              isBusinessGroup={item.isBusinessGroup}
+                              region={item.region}
                             />
                           </span>
                           {target?.item.id === item.id && (

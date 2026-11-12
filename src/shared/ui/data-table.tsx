@@ -51,10 +51,12 @@ export function DataRow({ children }: { children: ReactNode }) {
 /** 칸 하나. header면 그 줄의 이름 칸(th scope=row)이라 화면 읽기가 줄마다 이 값을 함께 읽는다 */
 export function DataCell({
   header,
+  colSpan,
   className,
   children,
 }: {
   header?: boolean;
+  colSpan?: number;
   className?: string;
   children: ReactNode;
 }) {
@@ -62,6 +64,7 @@ export function DataCell({
   return (
     <Cell
       scope={header ? 'row' : undefined}
+      colSpan={colSpan}
       className={cn('px-4 py-2.5 align-middle font-normal', className)}
     >
       {children}

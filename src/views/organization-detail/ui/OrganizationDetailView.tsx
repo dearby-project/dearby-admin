@@ -225,7 +225,14 @@ export function OrganizationDetailView({
               </Text>
             )}
             <OrganizationSheet
-              parent={organization}
+              parent={{
+                ...organization,
+                // 상세 응답에는 요약의 ancestorNames와 목록의 isBusinessGroup이 없다: 상위 사슬과 식별 번호(같은 정의: 계약 "목록 항목")로 채운다
+                ancestorNames: ancestors.map((item) => item.name),
+                isBusinessGroup: organization.identifiers.some(
+                  ({ source }) => source === 'FTC_BUSINESS_GROUP_CODE',
+                ),
+              }}
               title={`${name} 아래에 만들기`}
               trigger={
                 <Button type="button" variant="outline" size="sm" icon="add">
@@ -258,6 +265,8 @@ export function OrganizationDetailView({
                         <OrganizationName
                           name={child.name}
                           ancestorNames={[]}
+                          isBusinessGroup={child.isBusinessGroup}
+                          region={child.region}
                         />
                         <Icon
                           name="chevronRight"

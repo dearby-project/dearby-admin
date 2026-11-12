@@ -10,8 +10,8 @@ import {
   useOrganizationSearch,
   useRefreshOrganizations,
   type Organization,
+  type OrganizationChoice,
   type OrganizationInput,
-  type OrganizationSummary,
 } from '@/entities/organization';
 import { ApiError, isStaleError } from '@/shared/api';
 import { useDebouncedValue } from '@/shared/lib';
@@ -43,7 +43,7 @@ export function useOrganizationForm({
   onDone,
 }: {
   editing?: Organization;
-  parent?: OrganizationSummary | null;
+  parent?: OrganizationChoice | null;
   onDone: () => void;
 }) {
   const [name, setName] = useState(editing?.name ?? '');
@@ -54,7 +54,7 @@ export function useOrganizationForm({
       : '',
   );
   const [brandColor, setBrandColor] = useState(editing?.brandColor ?? '');
-  const [parent, setParent] = useState<OrganizationSummary | null>(() => {
+  const [parent, setParent] = useState<OrganizationChoice | null>(() => {
     if (!editing) return initialParent ?? null;
     const direct = editing.ancestors.at(-1);
     // 상세의 상위 조직 요약에는 사슬이 비어 올 수 있어, 그 위 상위 조직 이름으로 채운다
@@ -203,6 +203,7 @@ export function useOrganizationForm({
     },
     /** 로고가 없을 때 썸네일에 쓰는 칸: 입력 중인 종류 · 도메인 · 첫 글자 · 색을 바로 보인다 */
     thumbnail: {
+      autoIconUrl: editing?.autoIconUrl ?? null,
       homepageDomain: thumbnailDomain,
       kind: detail.kind || null,
       initial: initial.trim() || Array.from(name.trim())[0] || '',

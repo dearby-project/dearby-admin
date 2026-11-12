@@ -4,28 +4,23 @@ import {
   Empty,
   EmptyHeader,
   EmptyTitle,
-  Icon,
   Input,
   Skeleton,
   Text,
 } from '@dearby/design-system';
-import {
-  OrganizationLogo,
-  OrganizationName,
-  type OrganizationPage,
-  type OrganizationSummary,
-} from '@/entities/organization';
+import { type OrganizationPage } from '@/entities/organization';
 import { OrganizationSheet } from '@/features/edit-organization';
-import { DeleteOrganization } from '@/features/review-organization';
 import {
-  DataCell,
-  DataRow,
   DataTable,
   LoadError,
   LoadingRegion,
   PageHeader,
   Pager,
 } from '@/shared/ui';
+import type { Category } from '../model/categories';
+import { CategoryNav } from './CategoryNav';
+import { OrganizationNode } from './OrganizationBranch';
+import { OrganizationTreeRow } from './OrganizationTreeRow';
 
 const COLUMNS = [
   { label: '이름' },
@@ -45,6 +40,12 @@ export function OrganizationsView({
   filter,
   onFilter,
   searching,
+  categories,
+  counts,
+  category,
+  onCategory,
+  opened,
+  onToggle,
 }: {
   data: OrganizationPage | undefined;
   loading: boolean;
@@ -56,8 +57,15 @@ export function OrganizationsView({
   onPage: (page: number) => void;
   filter: string;
   onFilter: (value: string) => void;
-  /** 이름 검색 중인지(없을 때 안내 글이 달라진다) */
+  /** 이름 검색 중인지(검색 중에는 평평한 목록, 아니면 최상위 조직을 나무로 펼친다) */
   searching: boolean;
+  categories: Category[];
+  counts: Record<string, number | undefined>;
+  category: Category;
+  onCategory: (category: Category) => void;
+  /** 펼친 조직 id */
+  opened: ReadonlySet<string>;
+  onToggle: (id: string) => void;
 }) {
   return (
     <>
@@ -67,7 +75,8 @@ export function OrganizationsView({
           <>
             {data && (
               <Text variant="body" tone="muted" tabular>
-                {total}개
+                {searching ? '' : '최상위 '}
+                {total.toLocaleString('ko-KR')}개
               </Text>
             )}
             <Button asChild variant="outline">
@@ -84,90 +93,69 @@ export function OrganizationsView({
           </>
         }
       />
-      <div className="mb-4 max-w-sm">
-        <Input
-          type="search"
-          value={filter}
-          onChange={(e) => onFilter(e.target.value)}
-          placeholder="조직 이름 찾기"
-          aria-label="조직 이름 찾기"
-          autoComplete="off"
-          className="h-11 rounded-md border border-border px-4"
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <CategoryNav
+          categories={categories}
+          counts={counts}
+          current={category}
+          onSelect={onCategory}
         />
-      </div>
-      <LoadingRegion loading={loading}>
-        {!data && !error ? (
-          <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
-            {Array.from({ length: 6 }, (_, i) => (
-              <Skeleton key={i} className="h-6 w-full" />
-            ))}
+        <div className="min-w-0">
+          <div className="mb-4 max-w-sm">
+            <Input
+              type="search"
+              value={filter}
+              onChange={(e) => onFilter(e.target.value)}
+              placeholder="조직 이름 찾기"
+              aria-label="조직 이름 찾기"
+              autoComplete="off"
+              className="h-11 rounded-md border border-border px-4"
+            />
           </div>
-        ) : error ? (
-          <LoadError message={error} onRetry={onRetry} />
-        ) : !data ? null : data.items.length === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>
-                {searching ? '찾는 조직이 없어요' : '아직 조직이 없어요'}
-              </EmptyTitle>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <DataTable caption="조직" columns={COLUMNS}>
-            {data.items.map((organization) => (
-              <OrganizationRow
-                key={organization.id}
-                organization={organization}
-              />
-            ))}
-          </DataTable>
-        )}
-      </LoadingRegion>
-      <Pager page={page} pages={pages} onChange={onPage} />
-    </>
-  );
-}
-
-function OrganizationRow({
-  organization,
-}: {
-  organization: OrganizationSummary;
-}) {
-  const { id, name, ancestorNames } = organization;
-  return (
-    <DataRow>
-      <DataCell header>
-        <Link
-          href={`/organizations/${id}`}
-          className="flex items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <OrganizationLogo {...organization} />
-          <OrganizationName name={name} ancestorNames={ancestorNames} />
-          <Icon
-            name="chevronRight"
-            size={16}
-            className="ml-auto shrink-0 text-muted-foreground"
-          />
-        </Link>
-      </DataCell>
-      <DataCell>
-        <div className="flex justify-end gap-2 whitespace-nowrap">
-          <DeleteOrganization
-            organization={organization}
-            trigger={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="text-destructive"
-                aria-label={`${name} 지우기`}
-              >
-                지우기
-              </Button>
-            }
-          />
+          <LoadingRegion loading={loading}>
+            {!data && !error ? (
+              <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <Skeleton key={i} className="h-6 w-full" />
+                ))}
+              </div>
+            ) : error ? (
+              <LoadError message={error} onRetry={onRetry} />
+            ) : !data ? null : data.items.length === 0 ? (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>
+                    {searching
+                      ? '찾는 조직이 없어요'
+                      : category.id === 'all'
+                        ? '아직 조직이 없어요'
+                        : `아직 ${category.label} 조직이 없어요`}
+                  </EmptyTitle>
+                </EmptyHeader>
+              </Empty>
+            ) : (
+              <DataTable caption="조직" columns={COLUMNS}>
+                {data.items.map((organization) =>
+                  searching ? (
+                    <OrganizationTreeRow
+                      key={organization.id}
+                      organization={organization}
+                    />
+                  ) : (
+                    <OrganizationNode
+                      key={organization.id}
+                      organization={organization}
+                      opened={opened}
+                      onToggle={onToggle}
+                    />
+                  ),
+                )}
+              </DataTable>
+            )}
+          </LoadingRegion>
+          <Pager page={page} pages={pages} onChange={onPage} />
         </div>
-      </DataCell>
-    </DataRow>
+      </div>
+    </>
   );
 }

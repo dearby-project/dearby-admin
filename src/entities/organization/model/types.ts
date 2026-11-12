@@ -1,6 +1,10 @@
 /** 조직 종류(서버 kind). 모르면 null */
 export type OrganizationKind = 'SCHOOL' | 'COMPANY' | 'GOVERNMENT' | 'CLUB';
 
+/** 학교 갈래(목록 조건 schoolCategory). 대학교 갈래는 세부 종류 UNIVERSITY보다 넓다(전문대학 · 대학원대학 · 학교 안의 단위까지) */
+export type SchoolCategory =
+  'HIGHER_EDUCATION' | 'HIGH' | 'MIDDLE' | 'ELEMENTARY' | 'OTHER';
+
 /** 학교 세부 종류 */
 export type SchoolKind =
   | 'ELEMENTARY'
@@ -73,14 +77,38 @@ export type OrganizationSummary = {
   initial: string;
   kind: OrganizationKind | null;
   homepageDomain: string | null;
+  /** 홈페이지에서 자동으로 받은 정사각 아이콘(없으면 상위 조직의 것, 서버 "로고 자동 받기") */
+  autoIconUrl?: string | null;
   /** 최상위부터 바로 위 상위 조직까지의 이름(최상위면 빈 목록) */
   ancestorNames: string[];
+  /** 지역("서울 중랑구" · "경기 수원시" · "세종"). 주소가 없으면 null이고 이전 서버는 칸이 없다. 같은 이름의 조직을 가르는 둘째 줄에 쓴다 */
+  region?: string | null;
+};
+
+/** 목록 항목(목록과 하위 조직 목록의 items). 요약에 하위 조직 수와 기업집단 여부가 더해진다(ancestors에는 없다) */
+export type OrganizationListItem = OrganizationSummary & {
+  /** 확인된 바로 아래 하위 조직 수 */
+  childCount: number;
+  /** 공정위 기업집단(식별 번호 FTC_BUSINESS_GROUP_CODE가 있는 조직) */
+  isBusinessGroup: boolean;
+};
+
+/** 고르기에서 고른 조직. 목록에서 고르면 기업집단 여부가 있고, 상세의 상위 사슬에서 온 처음 값에는 없다 */
+export type OrganizationChoice = OrganizationSummary & {
+  isBusinessGroup?: boolean;
 };
 
 /** 쪽 하나와 전체 수 */
 export type OrganizationPage = {
-  items: OrganizationSummary[];
+  items: OrganizationListItem[];
   totalCount: number;
+};
+
+/** 목록 갈래 조건. schoolCategory를 주면 학교만 나오고, topLevel은 상위 조직이 없는 조직만 준다 */
+export type OrganizationFilter = {
+  kind?: OrganizationKind;
+  schoolCategory?: SchoolCategory;
+  topLevel?: boolean;
 };
 
 /** 조직 상세(만들기 · 고치기 · 조회 응답). 쓰는 칸만 적는다. ancestors는 맨 위부터 바로 위 상위 조직까지 */

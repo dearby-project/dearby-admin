@@ -1,11 +1,14 @@
 import {
   keepPreviousData,
+  useInfiniteQuery,
+  useQueries,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import { authorizedFetch } from '@/entities/session';
 import type {
   Organization,
+  OrganizationFilter,
   OrganizationInput,
   OrganizationPage,
 } from '../model/types';
@@ -30,11 +33,19 @@ export const UNVERIFIED_KEY = ['organizations', 'unverified'] as const;
 /** 선택기가 한 번에 받는 수: 더 찾으려면 이름을 더 입력한다 */
 const PICK_SIZE = 20;
 
-const listPath = (verified: boolean, q: string, page: number, size: number) => {
+const listPath = (
+  verified: boolean,
+  q: string,
+  page: number,
+  size: number,
+  { kind, schoolCategory, topLevel }: OrganizationFilter = {},
+) => {
   const query = q.trim();
   return `/v1/organizations?verified=${verified}${
     query ? `&q=${encodeURIComponent(query)}` : ''
-  }&page=${page}&size=${size}` as const;
+  }${kind ? `&kind=${kind}` : ''}${
+    schoolCategory ? `&schoolCategory=${schoolCategory}` : ''
+  }${topLevel ? '&topLevel=true' : ''}&page=${page}&size=${size}` as const;
 };
 
 /** 미확인 조직 한 쪽(이름 순, page는 0부터) */
@@ -47,13 +58,25 @@ export function useUnverifiedOrganizations(page: number, size: number) {
   });
 }
 
-/** 확인된 조직 한 쪽(이름 순, page는 0부터). q가 있으면 이름에 든 조직만(서버 검색, 이름이 q로 시작하는 조직이 앞) */
-export function useOrganizations(q: string, page: number, size: number) {
+/**
+ * 확인된 조직 한 쪽(이름 순, page는 0부터). q가 있으면 이름에 든 조직만(서버 검색, 이름이 q로 시작하는 조직이 앞).
+ * filter는 갈래(kind · schoolCategory)와 최상위만(topLevel) 조건이고 q와 함께 쓴다
+ */
+export function useOrganizations(
+  q: string,
+  page: number,
+  size: number,
+  filter: OrganizationFilter = {},
+) {
   return useQuery({
-    queryKey: [...LIST_KEY, q.trim(), page, size],
+    queryKey: [...LIST_KEY, q.trim(), page, size, filter],
     queryFn: () =>
-      authorizedFetch<OrganizationPage>(listPath(true, q, page, size)),
-    placeholderData: keepPreviousData,
+      authorizedFetch<OrganizationPage>(listPath(true, q, page, size, filter)),
+    // 검색 결과와 최상위 목록은 모양이 달라(나무 줄 · 평평한 줄) 서로의 자리표시로 그리지 않는다
+    placeholderData: (previous, previousQuery) =>
+      previousQuery && (previousQuery.queryKey[2] === '') === (q.trim() === '')
+        ? previous
+        : undefined,
   });
 }
 
@@ -72,6 +95,47 @@ export function useOrganizationChildren(
       ),
     placeholderData: keepPreviousData,
     enabled,
+  });
+}
+
+/**
+ * 갈래마다 조건에 맞는 조직 수(totalCount, 한 건만 받는다). 조건 순서대로 돌려주고 아직 받지 못한 칸은 undefined.
+ * 쿼리 키가 목록과 같은 모양이라 쓰기 뒤 다시 받기에 같이 걸린다
+ */
+export function useOrganizationCounts(filters: OrganizationFilter[]) {
+  return useQueries({
+    queries: filters.map((filter) => ({
+      queryKey: [...LIST_KEY, '', 0, 1, filter],
+      queryFn: () =>
+        authorizedFetch<OrganizationPage>(listPath(true, '', 0, 1, filter)),
+      select: (page: OrganizationPage) => page.totalCount,
+      staleTime: SIDE_STALE_MS,
+    })),
+    combine: (results) => results.map((result) => result.data),
+  });
+}
+
+/** 나무의 가지와 갈래 개수는 창으로 돌아올 때마다 다시 받지 않는다(쓰기 뒤 다시 받기는 이 값과 상관없이 걸린다) */
+const SIDE_STALE_MS = 30_000;
+
+/** 나무 화면이 한 번에 불러오는 하위 조직 수 */
+const BRANCH_SIZE = 50;
+
+/**
+ * 나무 화면에서 펼친 조직의 바로 아래 하위 조직. 쪽을 이어 붙이며(fetchNextPage) 받는다.
+ * 쿼리 키 앞부분이 하위 목록과 같아 쓰기 뒤 다시 받기와 지운 조직 건너뛰기(gone)가 그대로 걸린다
+ */
+export function useOrganizationBranch(id: string) {
+  return useInfiniteQuery({
+    queryKey: [...CHILDREN_KEY, id, 'branch'],
+    queryFn: ({ pageParam }) =>
+      authorizedFetch<OrganizationPage>(
+        `/v1/organizations/${id}/children?page=${pageParam}&size=${BRANCH_SIZE}`,
+      ),
+    initialPageParam: 0,
+    staleTime: SIDE_STALE_MS,
+    getNextPageParam: (last, pages) =>
+      pages.length * BRANCH_SIZE < last.totalCount ? pages.length : undefined,
   });
 }
 
