@@ -30,7 +30,7 @@
     "eslint-config-prettier": "^10.1.8",
     "prettier": "3.9.10",
     "tailwindcss": "4.3.5",
-    "typescript": "^5"
+    "typescript": "^7"
   },
   "allowScripts": {
     "github:fixabley/dearby-design-system": true
