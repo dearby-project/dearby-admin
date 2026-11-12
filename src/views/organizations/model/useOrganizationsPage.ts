@@ -1,38 +1,92 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useOrganizations } from '@/entities/organization';
 import { useDebouncedValue } from '@/shared/lib';
+import type { Category } from './categories';
+import {
+  categoryOf,
+  openedOf,
+  pageOf,
+  withCategory,
+  withOpened,
+  withPage,
+} from './query';
 
 const PAGE_SIZE = 50;
 
 /**
- * 조직 목록 화면 흐름: 이름 검색(서버, 이름이 검색어로 시작하는 조직이 앞)과 쪽.
- * 입력은 잠깐 멈춘 뒤 서버에 보내고, 그때 검색어가 바뀌었으면 첫 쪽으로 돌아간다
+ * 조직 목록 화면 흐름. 갈래(전체 · 학교 · 회사 · 기관 · 동아리) · 펼친 조직 · 최상위 목록의 쪽은 주소 쿼리에 두어
+ * 새로 고침 · 공유에 남긴다(`?kind=COMPANY&page=3&open=id`, model/query.ts). 주소는 `history`로 바꾸면 Next가
+ * useSearchParams와 맞춘다(서버를 다시 부르지 않는다). 검색어와 검색 결과의 쪽은 화면 상태이고 갈래와 함께 쓴다.
+ * 검색어가 없으면 갈래의 최상위 조직만 받아 나무로 펼치고, 있으면 최상위 조건 없이 갈래 안에서 이름으로 찾는다(평평한 목록)
  */
 export function useOrganizationsPage() {
-  const [page, setPage] = useState(0);
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const category = categoryOf(params);
+  const opened = openedOf(params);
   const [filter, setFilter] = useState('');
   const q = useDebouncedValue(filter);
-  // 검색어가 실제로 바뀌면(입력을 멈춘 뒤) 첫 쪽으로 돌아간다: 입력 중에는 보던 쪽과 결과를 그대로 둔다
-  const [pageQuery, setPageQuery] = useState(q);
-  if (pageQuery !== q) {
-    setPageQuery(q);
-    setPage(0);
+  const searching = q.trim() !== '';
+  // 검색 결과의 쪽: 갈래나 검색어가 실제로 바뀌면 첫 쪽으로 돌아간다(입력 중에는 보던 쪽과 결과를 그대로 둔다)
+  const [searchPage, setSearchPage] = useState(0);
+  const scope = `${category.id}\n${q}`;
+  const [searchScope, setSearchScope] = useState(scope);
+  if (searchScope !== scope) {
+    setSearchScope(scope);
+    setSearchPage(0);
   }
-  const list = useOrganizations(q, page, PAGE_SIZE);
+  const page = searching ? searchPage : pageOf(params);
+  const list = useOrganizations(
+    q,
+    page,
+    PAGE_SIZE,
+    searching ? category.filter : { ...category.filter, topLevel: true },
+  );
   const total = list.data?.totalCount ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  // 지워서 마지막 쪽이 비면 남은 마지막 쪽을 보인다
-  const shown = Math.min(page, pages - 1);
-  if (list.data && shown !== page) setPage(shown);
+  const last = pages - 1;
+
+  // 갈래를 바꾸는 것은 이동이라 되돌아갈 수 있게 쌓고, 펼치기 · 접기 · 쪽은 쌓지 않는다
+  const go = (next: URLSearchParams, mode: 'push' | 'replace') => {
+    const query = next.toString();
+    window.history[mode === 'push' ? 'pushState' : 'replaceState'](
+      null,
+      '',
+      query ? `${pathname}?${query}` : pathname,
+    );
+  };
+
+  // 지워서 마지막 쪽이 비면 남은 마지막 쪽을 보인다. 검색 쪽은 화면 상태라 바로, 나무 쪽은 주소라 그린 뒤에 바로잡는다
+  if (searching && list.data && searchPage > last) setSearchPage(last);
+  const overshot =
+    !searching && list.isSuccess && !list.isPlaceholderData && page > last;
+  useEffect(() => {
+    if (overshot) go(withPage(params, last), 'replace');
+  });
 
   return {
     list,
     total,
     pages,
-    page: shown,
-    setPage,
+    page,
+    setPage: (next: number) =>
+      searching ? setSearchPage(next) : go(withPage(params, next), 'replace'),
     filter,
     setFilter,
-    searching: q.trim() !== '',
+    searching,
+    category,
+    selectCategory: (next: Category) => go(withCategory(params, next), 'push'),
+    opened: new Set(opened),
+    toggle: (id: string) =>
+      go(
+        withOpened(
+          params,
+          opened.includes(id)
+            ? opened.filter((item) => item !== id)
+            : [...opened, id],
+        ),
+        'replace',
+      ),
   };
 }
