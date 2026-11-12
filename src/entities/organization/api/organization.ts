@@ -1,11 +1,13 @@
 import {
   keepPreviousData,
+  useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import { authorizedFetch } from '@/entities/session';
 import type {
   Organization,
+  OrganizationFilter,
   OrganizationInput,
   OrganizationPage,
 } from '../model/types';
@@ -30,11 +32,19 @@ export const UNVERIFIED_KEY = ['organizations', 'unverified'] as const;
 /** 선택기가 한 번에 받는 수: 더 찾으려면 이름을 더 입력한다 */
 const PICK_SIZE = 20;
 
-const listPath = (verified: boolean, q: string, page: number, size: number) => {
+const listPath = (
+  verified: boolean,
+  q: string,
+  page: number,
+  size: number,
+  { kind, schoolCategory, topLevel }: OrganizationFilter = {},
+) => {
   const query = q.trim();
   return `/v1/organizations?verified=${verified}${
     query ? `&q=${encodeURIComponent(query)}` : ''
-  }&page=${page}&size=${size}` as const;
+  }${kind ? `&kind=${kind}` : ''}${
+    schoolCategory ? `&schoolCategory=${schoolCategory}` : ''
+  }${topLevel ? '&topLevel=true' : ''}&page=${page}&size=${size}` as const;
 };
 
 /** 미확인 조직 한 쪽(이름 순, page는 0부터) */
@@ -47,12 +57,20 @@ export function useUnverifiedOrganizations(page: number, size: number) {
   });
 }
 
-/** 확인된 조직 한 쪽(이름 순, page는 0부터). q가 있으면 이름에 든 조직만(서버 검색, 이름이 q로 시작하는 조직이 앞) */
-export function useOrganizations(q: string, page: number, size: number) {
+/**
+ * 확인된 조직 한 쪽(이름 순, page는 0부터). q가 있으면 이름에 든 조직만(서버 검색, 이름이 q로 시작하는 조직이 앞).
+ * filter는 갈래(kind · schoolCategory)와 최상위만(topLevel) 조건이고 q와 함께 쓴다
+ */
+export function useOrganizations(
+  q: string,
+  page: number,
+  size: number,
+  filter: OrganizationFilter = {},
+) {
   return useQuery({
-    queryKey: [...LIST_KEY, q.trim(), page, size],
+    queryKey: [...LIST_KEY, q.trim(), page, size, filter],
     queryFn: () =>
-      authorizedFetch<OrganizationPage>(listPath(true, q, page, size)),
+      authorizedFetch<OrganizationPage>(listPath(true, q, page, size, filter)),
     placeholderData: keepPreviousData,
   });
 }
@@ -72,6 +90,26 @@ export function useOrganizationChildren(
       ),
     placeholderData: keepPreviousData,
     enabled,
+  });
+}
+
+/** 나무 화면이 한 번에 불러오는 하위 조직 수 */
+const BRANCH_SIZE = 50;
+
+/**
+ * 나무 화면에서 펼친 조직의 바로 아래 하위 조직. 쪽을 이어 붙이며(fetchNextPage) 받는다.
+ * 쿼리 키 앞부분이 하위 목록과 같아 쓰기 뒤 다시 받기와 지운 조직 건너뛰기(gone)가 그대로 걸린다
+ */
+export function useOrganizationBranch(id: string) {
+  return useInfiniteQuery({
+    queryKey: [...CHILDREN_KEY, id, 'branch'],
+    queryFn: ({ pageParam }) =>
+      authorizedFetch<OrganizationPage>(
+        `/v1/organizations/${id}/children?page=${pageParam}&size=${BRANCH_SIZE}`,
+      ),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) =>
+      pages.length * BRANCH_SIZE < last.totalCount ? pages.length : undefined,
   });
 }
 

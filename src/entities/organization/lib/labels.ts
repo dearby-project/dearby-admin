@@ -2,6 +2,7 @@ import type {
   DesignationKind,
   IdentifierSource,
   OrganizationKind,
+  SchoolCategory,
   SchoolEstablishment,
   SchoolKind,
   SchoolUnit,
@@ -14,6 +15,14 @@ export const KIND_LABELS: Record<OrganizationKind, string> = {
   COMPANY: '회사',
   GOVERNMENT: '정부기관',
   CLUB: '연합동아리',
+};
+
+export const SCHOOL_CATEGORY_LABELS: Record<SchoolCategory, string> = {
+  HIGHER_EDUCATION: '대학교',
+  HIGH: '고등학교',
+  MIDDLE: '중학교',
+  ELEMENTARY: '초등학교',
+  OTHER: '기타',
 };
 
 export const SCHOOL_KIND_LABELS: Record<SchoolKind, string> = {
