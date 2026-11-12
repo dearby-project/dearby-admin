@@ -5,6 +5,8 @@
   // .next · out · next-env.d.ts는 .gitignore를 따라 빠진다
   "plugins": ["typescript", "react", "nextjs", "jsx-a11y", "import"],
   "categories": { "correctness": "off" },
+  // ESLint linterOptions.reportUnusedDisableDirectives(warn)와 같이, 쓸모없어진 억제 주석을 알린다
+  "options": { "reportUnusedDisableDirectives": "warn" },
   "rules": {
     "eslint/no-array-constructor": "error",
     "eslint/no-unused-expressions": "warn",
