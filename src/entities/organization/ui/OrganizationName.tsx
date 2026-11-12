@@ -2,17 +2,19 @@ import { Badge } from '@dearby/design-system';
 
 /**
  * 조직 이름. 상위 사슬이 있으면 이름 앞에 흐리게 붙인다: "서울대학교 › 공과대학 › 컴퓨터공학부".
- * 기업집단이면 뒤에 "그룹" 배지(같은 이름의 회사와 구분). truncate는 고르기 버튼처럼 한 줄 칸에 쓸 때: 글은 말줄임, 배지는 그대로
+ * 기업집단이면 뒤에 "그룹" 배지(같은 이름의 회사와 구분). 지역(region)이 있으면 이름 아래 둘째 줄에 흐리게 보인다(같은 이름의 학교 구분). truncate는 고르기 버튼처럼 한 줄 칸에 쓸 때: 글은 말줄임, 배지는 그대로
  */
 export function OrganizationName({
   name,
   ancestorNames,
   isBusinessGroup = false,
+  region,
   truncate = false,
 }: {
   name: string;
   ancestorNames: string[];
   isBusinessGroup?: boolean;
+  region?: string | null;
   truncate?: boolean;
 }) {
   const chain = ancestorNames.join(' › ');
@@ -37,6 +39,11 @@ export function OrganizationName({
       {chain && <span className="text-muted-foreground">{chain} › </span>}
       {name}
       {badge && <span className="ml-2 align-middle">{badge}</span>}
+      {region && (
+        <span className="block text-caption text-muted-foreground">
+          {region}
+        </span>
+      )}
     </span>
   );
 }

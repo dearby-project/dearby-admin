@@ -12,6 +12,7 @@ export {
   useOrganization,
   useOrganizationBranch,
   useOrganizationChildren,
+  useOrganizationCounts,
   useOrganizations,
   useOrganizationSearch,
   useRefreshOrganizations,

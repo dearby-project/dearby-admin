@@ -30,9 +30,14 @@ const kind = (id: OrganizationKind, label: string): Category => ({
   depth: 0,
 });
 
-/** 갈래 나무: 전체 · 학교(대학교 · 고등학교 · 중학교 · 초등학교 · 기타) · 회사 · 기관 · 동아리 */
+/**
+ * 갈래 나무: 전체 · 기업 · 학교(대학교 · 고등학교 · 중학교 · 초등학교 · 기타) · 정부기관 · 동아리.
+ * 기업 · 학교 · 정부기관 · 동아리는 DB의 조직 행이 아니라 이 화면의 맨 위 마디다(조직 행으로 두면 상위 사슬 · 로고 이어 쓰기 · 현직업 표시가 "기업 › 삼성"처럼 오염된다).
+ * 전체는 종류를 모르는 조직(kind 없음)까지 보는 마디다
+ */
 export const CATEGORIES: Category[] = [
   { id: 'all', label: '전체', filter: {}, depth: 0 },
+  kind('COMPANY', '기업'),
   kind('SCHOOL', '학교'),
   ...SCHOOL_CATEGORIES.map((id): Category => ({
     id,
@@ -41,8 +46,7 @@ export const CATEGORIES: Category[] = [
     filter: { schoolCategory: id },
     depth: 1,
   })),
-  kind('COMPANY', '회사'),
-  kind('GOVERNMENT', '기관'),
+  kind('GOVERNMENT', '정부기관'),
   kind('CLUB', '동아리'),
 ];
 

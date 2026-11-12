@@ -30,7 +30,8 @@ export function OrganizationTreeRow({
   expanded?: boolean;
   onToggle?: (id: string) => void;
 }) {
-  const { id, name, ancestorNames, childCount, isBusinessGroup } = organization;
+  const { id, name, ancestorNames, childCount, isBusinessGroup, region } =
+    organization;
   return (
     <DataRow>
       <DataCell header>
@@ -66,6 +67,7 @@ export function OrganizationTreeRow({
                 name={name}
                 ancestorNames={onToggle ? [] : ancestorNames}
                 isBusinessGroup={isBusinessGroup}
+                region={region}
               />
               {trail.length > 0 && (
                 <span className="sr-only">

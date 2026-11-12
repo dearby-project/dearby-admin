@@ -41,6 +41,7 @@ export function OrganizationsView({
   onFilter,
   searching,
   categories,
+  counts,
   category,
   onCategory,
   opened,
@@ -59,6 +60,7 @@ export function OrganizationsView({
   /** 이름 검색 중인지(검색 중에는 평평한 목록, 아니면 최상위 조직을 나무로 펼친다) */
   searching: boolean;
   categories: Category[];
+  counts: Record<string, number | undefined>;
   category: Category;
   onCategory: (category: Category) => void;
   /** 펼친 조직 id */
@@ -74,7 +76,7 @@ export function OrganizationsView({
             {data && (
               <Text variant="body" tone="muted" tabular>
                 {searching ? '' : '최상위 '}
-                {total}개
+                {total.toLocaleString('ko-KR')}개
               </Text>
             )}
             <Button asChild variant="outline">
@@ -94,6 +96,7 @@ export function OrganizationsView({
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:items-start lg:gap-8">
         <CategoryNav
           categories={categories}
+          counts={counts}
           current={category}
           onSelect={onCategory}
         />

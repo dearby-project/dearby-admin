@@ -132,6 +132,7 @@ export function ParentPicker({
                           name={item.name}
                           ancestorNames={item.ancestorNames}
                           isBusinessGroup={item.isBusinessGroup}
+                          region={item.region}
                         />
                       </span>
                       {selected?.id === item.id && (

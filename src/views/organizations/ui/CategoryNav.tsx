@@ -7,10 +7,13 @@ import type { Category } from '../model/categories';
  */
 export function CategoryNav({
   categories,
+  counts,
   current,
   onSelect,
 }: {
   categories: Category[];
+  /** 마디 id별 최상위 조직 수(아직 못 받았으면 없음) */
+  counts: Record<string, number | undefined>;
   current: Category;
   onSelect: (category: Category) => void;
 }) {
@@ -29,7 +32,7 @@ export function CategoryNav({
                 aria-current={selected ? 'true' : undefined}
                 onClick={() => onSelect(category)}
                 className={cn(
-                  'h-9 rounded-full border px-4 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-full lg:rounded-md lg:border-transparent',
+                  'flex h-9 items-center rounded-full border px-4 text-left text-body outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-full lg:rounded-md lg:border-transparent',
                   selected
                     ? 'border-transparent bg-accent font-semibold text-mint-foreground'
                     : 'border-border text-foreground hover:bg-accent/40',
@@ -39,6 +42,18 @@ export function CategoryNav({
                   {category.chipLabel ?? category.label}
                 </span>
                 <span className="hidden lg:inline">{category.label}</span>
+                {counts[category.id] !== undefined && (
+                  <span
+                    className={cn(
+                      'ml-2 text-caption tabular-nums lg:ml-auto',
+                      selected
+                        ? 'text-mint-foreground'
+                        : 'text-muted-foreground',
+                    )}
+                  >
+                    {counts[category.id]?.toLocaleString('ko-KR')}
+                  </span>
+                )}
               </button>
             </li>
           );

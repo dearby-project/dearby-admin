@@ -163,6 +163,7 @@ function MergeForm({
                               name={item.name}
                               ancestorNames={item.ancestorNames}
                               isBusinessGroup={item.isBusinessGroup}
+                              region={item.region}
                             />
                           </span>
                           {target?.item.id === item.id && (

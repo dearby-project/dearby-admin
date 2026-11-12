@@ -1,6 +1,7 @@
 import {
   keepPreviousData,
   useInfiniteQuery,
+  useQueries,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -90,6 +91,22 @@ export function useOrganizationChildren(
       ),
     placeholderData: keepPreviousData,
     enabled,
+  });
+}
+
+/**
+ * 갈래마다 조건에 맞는 조직 수(totalCount, 한 건만 받는다). 조건 순서대로 돌려주고 아직 받지 못한 칸은 undefined.
+ * 쿼리 키가 목록과 같은 모양이라 쓰기 뒤 다시 받기에 같이 걸린다
+ */
+export function useOrganizationCounts(filters: OrganizationFilter[]) {
+  return useQueries({
+    queries: filters.map((filter) => ({
+      queryKey: [...LIST_KEY, '', 0, 1, filter],
+      queryFn: () =>
+        authorizedFetch<OrganizationPage>(listPath(true, '', 0, 1, filter)),
+      select: (page: OrganizationPage) => page.totalCount,
+    })),
+    combine: (results) => results.map((result) => result.data),
   });
 }
 

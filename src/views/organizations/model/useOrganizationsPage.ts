@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useOrganizations } from '@/entities/organization';
+import {
+  useOrganizationCounts,
+  useOrganizations,
+} from '@/entities/organization';
 import { useDebouncedValue } from '@/shared/lib';
-import type { Category } from './categories';
+import { CATEGORIES, type Category } from './categories';
 import {
   categoryOf,
   openedOf,
@@ -43,6 +46,10 @@ export function useOrganizationsPage() {
     PAGE_SIZE,
     searching ? category.filter : { ...category.filter, topLevel: true },
   );
+  // 마디마다 최상위 조직 수(목록의 합계와 같은 조건). 검색어와 상관없이 그대로 둔다
+  const counted = useOrganizationCounts(
+    CATEGORIES.map((item) => ({ ...item.filter, topLevel: true })),
+  );
   const total = list.data?.totalCount ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const last = pages - 1;
@@ -76,6 +83,9 @@ export function useOrganizationsPage() {
     setFilter,
     searching,
     category,
+    counts: Object.fromEntries(
+      CATEGORIES.map((item, index) => [item.id, counted[index]]),
+    ) as Record<string, number | undefined>,
     selectCategory: (next: Category) => go(withCategory(params, next), 'push'),
     opened: new Set(opened),
     toggle: (id: string) =>

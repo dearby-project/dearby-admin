@@ -51,6 +51,7 @@ function OrganizationsScreen() {
       onFilter={model.setFilter}
       searching={model.searching}
       categories={CATEGORIES}
+      counts={model.counts}
       category={model.category}
       onCategory={model.selectCategory}
       opened={model.opened}

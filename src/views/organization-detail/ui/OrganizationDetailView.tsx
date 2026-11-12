@@ -266,6 +266,7 @@ export function OrganizationDetailView({
                           name={child.name}
                           ancestorNames={[]}
                           isBusinessGroup={child.isBusinessGroup}
+                          region={child.region}
                         />
                         <Icon
                           name="chevronRight"
