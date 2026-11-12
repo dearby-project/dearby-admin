@@ -4,14 +4,8 @@ import type { CategoryNode } from '@/entities/category';
  * 직급을 붙이는 조직 종류(서버 rank-category.md "조직에서 쓸 직급"). 학교는 학교 갈래가 대학교인지로 둘로 갈린다.
  * 개요의 defaults도 이 순서다
  */
-export const RANK_DEFAULT_KINDS = [
-  'GOVERNMENT',
-  'COMPANY',
-  'HIGHER_EDUCATION',
-  'SCHOOL',
-  'CLUB',
-] as const;
-export type RankDefaultKind = (typeof RANK_DEFAULT_KINDS)[number];
+export type RankDefaultKind =
+  'GOVERNMENT' | 'COMPANY' | 'HIGHER_EDUCATION' | 'SCHOOL' | 'CLUB';
 
 /** 직급 분류 하나를 가리키는 값(개요의 rankCategory) 또는 조직({id, name}) */
 export type RankRef = { id: string; name: string };

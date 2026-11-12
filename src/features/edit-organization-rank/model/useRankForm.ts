@@ -31,7 +31,6 @@ export function useRankForm({
     retry: () => void tree.refetch(),
     selected,
     select: setSelected,
-    saving: change.isPending,
     canSubmit: selected !== null && selected !== current && !change.isPending,
     submit: () => {
       if (selected !== null && selected !== current) change.mutate(selected);
