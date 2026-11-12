@@ -1,3 +1,4 @@
+export { containsKeyword } from './command-filter';
 export { loadGoogleId, type GoogleId } from './gis';
 export { randomToken, sha256Base64Url } from './pkce';
 export { ThemeSync } from './theme';
