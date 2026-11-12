@@ -88,6 +88,7 @@ export function repeatSummary(repeat: ScheduleRepeat) {
   const tail = [parts.join(' ')];
   if (repeat.until) tail.push(`${repeat.until}까지`);
   else if (repeat.count) tail.push(`${repeat.count}회`);
-  if (repeat.skipDates.length) tail.push(`${repeat.skipDates.length}일 건너뜀`);
+  if (repeat.skipDates.length)
+    tail.push(`건너뛸 날 ${repeat.skipDates.length}개`);
   return tail.join(' · ');
 }

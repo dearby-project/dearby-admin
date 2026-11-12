@@ -367,7 +367,11 @@ function toSchedule(schedule: DraftSchedule): Schedule {
     // occurrences는 응답 전용이라 보내지 않는다
     place: schedule.place,
     onlineUrl: schedule.onlineUrl,
-    repeat: schedule.repeat,
+    // 반복은 날짜가 있는 활동 일정에만 달 수 있다(아니면 400). 전환한 일정은 보낼 때만 뺀다: 되돌리면 초안의 값이 다시 간다
+    repeat:
+      schedule.phase === 'ACTIVITY' && !schedule.undated
+        ? schedule.repeat
+        : null,
   };
 }
 
