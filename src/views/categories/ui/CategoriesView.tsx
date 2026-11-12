@@ -1,5 +1,3 @@
-'use client';
-
 import {
   Button,
   Empty,
@@ -8,15 +6,11 @@ import {
   Skeleton,
 } from '@dearby/design-system';
 import {
-  flattenTree,
-  useJobCategoryTree,
-  type JobCategoryRow,
-} from '@/entities/job-category';
-import {
-  DeleteJobCategory,
-  JobCategorySheet,
-} from '@/features/edit-job-category';
-import { errorMessage } from '@/shared/api';
+  CATEGORY_KIND_LABEL,
+  type CategoryKind,
+  type CategoryRow,
+} from '@/entities/category';
+import { CategorySheet, DeleteCategory } from '@/features/edit-category';
 import {
   DataCell,
   DataRow,
@@ -25,6 +19,7 @@ import {
   LoadingRegion,
   PageHeader,
 } from '@/shared/ui';
+import { KindTabs } from './KindTabs';
 
 const COLUMNS = [
   { label: '이름' },
@@ -38,22 +33,37 @@ const COLUMNS = [
 const INDENT = 24;
 
 /**
- * 직무 분류(/job-categories): 나무를 표 하나로 펼쳐 보인다(형제는 서버 순서). 이름은 언어마다의 글(names)을 그린다.
- * 줄마다 아래에 추가 · 고치기 · 지우기, 화면 머리에 맨 위 단계 만들기
+ * 분류 그리기(상태 없음): 값과 동작은 모두 props로 받는다. 나무를 표 하나로 펼쳐 보인다(형제는 서버 순서).
+ * 이름은 언어마다의 글(names)을 그린다. 줄마다 아래에 추가 · 고치기 · 지우기, 화면 머리에 맨 위 단계 만들기
  */
-export function JobCategoriesPage() {
-  const tree = useJobCategoryTree();
-  const rows = tree.data ? flattenTree(tree.data) : [];
-
+export function CategoriesView({
+  kind,
+  onKind,
+  rows,
+  loading,
+  error,
+  onRetry,
+}: {
+  kind: CategoryKind;
+  onKind: (kind: CategoryKind) => void;
+  /** 펼친 나무(아직 못 받았으면 없음) */
+  rows: CategoryRow[] | undefined;
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+}) {
+  const label = `${CATEGORY_KIND_LABEL[kind]} 분류`;
   return (
     <>
       <PageHeader
-        title="직무 분류"
+        title="분류"
         actions={
-          tree.isSuccess && (
-            <JobCategorySheet
+          rows &&
+          !error && (
+            <CategorySheet
+              kind={kind}
               rows={rows}
-              title="직무 분류 만들기"
+              title={`${label} 만들기`}
               trigger={
                 <Button type="button" variant="mint" icon="add">
                   만들기
@@ -63,24 +73,27 @@ export function JobCategoriesPage() {
           )
         }
       />
-      <LoadingRegion loading={tree.isPending}>
-        {tree.isPending ? (
+      <KindTabs value={kind} onChange={onKind} />
+      <LoadingRegion loading={loading}>
+        {loading ? (
           <TableSkeleton />
-        ) : tree.isError ? (
-          <LoadError
-            message={errorMessage(tree.error, '직무 분류를 불러오지 못했어요')}
-            onRetry={() => void tree.refetch()}
-          />
-        ) : rows.length === 0 ? (
+        ) : error ? (
+          <LoadError message={error} onRetry={onRetry} />
+        ) : !rows || rows.length === 0 ? (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>아직 직무 분류가 없어요</EmptyTitle>
+              <EmptyTitle>아직 {label}가 없어요</EmptyTitle>
             </EmptyHeader>
           </Empty>
         ) : (
-          <DataTable caption="직무 분류 나무" columns={COLUMNS}>
+          <DataTable caption={`${label} 나무`} columns={COLUMNS}>
             {rows.map((row) => (
-              <JobCategoryTableRow key={row.node.id} row={row} rows={rows} />
+              <CategoryTableRow
+                key={row.node.id}
+                kind={kind}
+                row={row}
+                rows={rows}
+              />
             ))}
           </DataTable>
         )}
@@ -89,12 +102,14 @@ export function JobCategoriesPage() {
   );
 }
 
-function JobCategoryTableRow({
+function CategoryTableRow({
+  kind,
   row,
   rows,
 }: {
-  row: JobCategoryRow;
-  rows: JobCategoryRow[];
+  kind: CategoryKind;
+  row: CategoryRow;
+  rows: CategoryRow[];
 }) {
   const { names, position, aliases } = row.node;
   const parentPath = row.path.slice(0, -1).join(' › ');
@@ -118,7 +133,8 @@ function JobCategoryTableRow({
       <DataCell className="tabular-nums">{position}</DataCell>
       <DataCell>
         <div className="flex justify-end gap-2 whitespace-nowrap">
-          <JobCategorySheet
+          <CategorySheet
+            kind={kind}
             rows={rows}
             parentId={row.node.id}
             title={`${names.ko} 아래에 만들기`}
@@ -133,10 +149,11 @@ function JobCategoryTableRow({
               </Button>
             }
           />
-          <JobCategorySheet
+          <CategorySheet
+            kind={kind}
             rows={rows}
             editing={row}
-            title="직무 분류 고치기"
+            title={`${CATEGORY_KIND_LABEL[kind]} 분류 고치기`}
             trigger={
               <Button
                 type="button"
@@ -148,7 +165,8 @@ function JobCategoryTableRow({
               </Button>
             }
           />
-          <DeleteJobCategory
+          <DeleteCategory
+            kind={kind}
             row={row}
             trigger={
               <Button
