@@ -8,7 +8,8 @@
   "rules": {
     "eslint/no-array-constructor": "error",
     "eslint/no-unused-expressions": "warn",
-    "eslint/no-unused-vars": "warn",
+    // 건너뛸 이름 패턴을 null로 둔다. 옵션이 없으면 Oxlint는 _로 시작하는 이름을 건너뛰지만 ESLint는 모두 잡았다
+    "eslint/no-unused-vars": ["warn", { "varsIgnorePattern": null, "argsIgnorePattern": null, "destructuredArrayIgnorePattern": null }],
     "eslint/no-var": "error",
     "eslint/prefer-const": "error",
     "eslint/prefer-rest-params": "error",
