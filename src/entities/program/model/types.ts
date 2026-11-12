@@ -26,7 +26,7 @@ export type Tag = { id: string; name: string };
 
 /**
  * 여는 조직(프로그램 응답의 organization). 조직 엔티티의 요약과 같은 칸이지만 이 응답 모양대로 따로 적는다.
- * 썸네일 칸 kind · homepageDomain은 서버 #176부터 있다
+ * 썸네일 칸 kind · homepageDomain은 서버 #176부터, autoIconUrl은 서버 로고 자동 받기부터 있다
  */
 export type ProgramOrganization = {
   id: string;
@@ -36,6 +36,7 @@ export type ProgramOrganization = {
   initial: string;
   kind: OrganizationKind | null;
   homepageDomain: string | null;
+  autoIconUrl: string | null;
   ancestors: { id: string; name: string }[];
 };
 

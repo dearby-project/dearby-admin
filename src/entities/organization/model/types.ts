@@ -75,6 +75,8 @@ export type OrganizationSummary = {
   homepageDomain: string | null;
   /** 최상위부터 바로 위 상위 조직까지의 이름(최상위면 빈 목록) */
   ancestorNames: string[];
+  /** 서버가 홈페이지에서 받은 정사각 아이콘(없으면 가까운 상위 조직의 것). 썸네일에서 로고 다음, Brandfetch 앞이다 */
+  autoIconUrl: string | null;
 };
 
 /** 쪽 하나와 전체 수 */

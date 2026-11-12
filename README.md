@@ -38,7 +38,7 @@ npm run dev                   # http://localhost:3001
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | 없음 | 구글 웹 OAuth 클라이언트 id(공개 값, 웹과 같은 클라이언트). 비우면 구글 버튼을 숨긴다 |
 | `NEXT_PUBLIC_APPLE_SERVICES_ID` | 없음 | 애플 Services ID(공개 값, 웹과 같은 값). 비우면 애플 버튼을 숨긴다 |
 | `NEXT_PUBLIC_DISCORD_CLIENT_ID` | 없음 | 디스코드 앱 Client ID(공개 값, 웹과 같은 앱). 비우면 디스코드 버튼을 숨긴다 |
-| `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` | 없음 | Brandfetch Logo API 클라이언트 id(공개 값, 웹과 같은 값). 비우면 조직 썸네일의 홈페이지 도메인 로고 단계를 건너뛴다 |
+| `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` | 없음 | Brandfetch Logo API 클라이언트 id(공개 값, 웹과 같은 값). 비우면 회사 조직 썸네일의 홈페이지 도메인 로고 단계를 건너뛴다 |
 
 - 브라우저는 같은 주소의 `/v1/*`를 부르고 Next가 `API_ORIGIN`으로 넘깁니다(`next.config.ts`의 rewrites). rewrites는 `next dev` · `next build`를 시작할 때 값을 읽으므로 운영에서는 빌드할 때 `API_ORIGIN`을 줍니다. 로그인 라우트 핸들러는 `API_ORIGIN` · `ADMIN_ORIGIN`을 실행할 때 읽습니다.
 - `NEXT_PUBLIC_` 값은 빌드할 때 화면 코드에 들어갑니다. 비밀 값(디스코드 Client Secret, 애플 키)은 어드민에 두지 않고 서버에만 둡니다.
@@ -125,7 +125,7 @@ src/
 
 - 목록: 확인된 조직을 이름 순으로 50개씩(`GET /v1/organizations`). 이름 찾기는 서버 검색(`?q=`, 입력을 250ms 멈추면 보내고 첫 쪽으로 돌아갑니다. 이름이 검색어로 시작하는 조직이 앞)입니다. 줄에는 썸네일과 상위 사슬(`ancestorNames`, "서울대학교 › 공과대학 › 컴퓨터공학부")을 보입니다. 줄을 누르면 상세, 줄 끝에 지우기. 화면 머리에 만들기와 미확인 조직 링크.
 - 상세: 상위 조직 경로(눌러 이동), 확인 여부, 상위 조직 · 로고 · 브랜드 색 · 첫 글자와 값이 있는 새 칸(종류 · 학교 세부 · 홈페이지 · 도로명 · 지번 주소 · 좌표 · 식별 번호 · 연도별 표시, 빈 칸은 줄을 두지 않음), 하위 조직 표(20개씩 쪽 넘김)와 "하위 조직 만들기"(상위 조직이 채워진 만들기 시트). 미확인 조직이면 확인하기 · 합치기를 함께 두고 하위 조직은 없습니다. 지우거나 합치면 목록으로 돌아갑니다.
-- 썸네일 순서: `logoUrl` → `homepageDomain`의 Brandfetch 로고(hotlink `https://cdn.brandfetch.io/{도메인}/fallback/404/icon?c={NEXT_PUBLIC_BRANDFETCH_CLIENT_ID}`(Brandfetch 문서의 `fallback/404`: 로고가 없으면 대체 그림 대신 404를 받는다. 서버 문서의 주소 모양에는 이 구간이 없다), 이미지를 못 불러오면 다음, 클라이언트 id가 비면 건너뜀. 내려받거나 캐시하지 않음) → 종류 아이콘(학교 · 회사 · 정부기관 · 연합동아리) → 첫 글자. 회사 · 정부기관 아이콘은 디자인 시스템에 없어 `entities/organization/ui/KindIcon.tsx`에서 같은 선 굵기로 그립니다.
+- 썸네일 순서: `logoUrl` → `autoIconUrl`(서버가 홈페이지에서 받은 정사각 아이콘, 없으면 가까운 상위 조직의 것) → 회사의 Brandfetch 로고(`kind`가 `COMPANY`이고 `homepageDomain`이 있을 때만: 학교 · 정부기관은 교육청 · 기관 공용 주소라 상위 도메인의 로고나 같은 기본 그림이 오므로 부르지 않고, `kind`가 없어도 부르지 않음. hotlink `https://cdn.brandfetch.io/{도메인}/fallback/404/icon?c={NEXT_PUBLIC_BRANDFETCH_CLIENT_ID}`의 `fallback/404`는 로고가 없으면 대체 그림 대신 404를 받는다. 이미지를 못 불러오면 다음, 클라이언트 id가 비면 건너뜀. 내려받거나 캐시하지 않음) → 종류 아이콘(학교 · 회사 · 정부기관 · 연합동아리) → 첫 글자. 고르는 곳은 `entities/organization/lib/thumbnail.ts`의 `thumbnailSources` 하나이고, 편집 시트의 미리 보기도 시트에서 고른 종류 · 입력한 도메인으로 같은 규칙을 씁니다(자동 아이콘은 서버에 저장된 값). 회사 · 정부기관 아이콘은 디자인 시스템에 없어 `entities/organization/ui/KindIcon.tsx`에서 같은 선 굵기로 그립니다.
 - 만들기 · 고치기: 이름 · 상위 조직 · 로고 · 브랜드 색(`#RRGGBB`) · 첫 글자와 종류 · 학교 세부(종류가 학교일 때: 단위, 본체만 학교 종류 · 설립 · 의학 계열 모름/있음/없음) · 홈페이지 도메인(스킴 · 경로 · 대문자는 정리, 한글은 퓨니코드) · 도로명 · 지번 주소 · 위도 · 경도(함께) · 식별 번호(출처마다 하나, 출처 × 값이 다른 조직과 겹치면 409 `IDENTIFIER_TAKEN` 안내) · 연도별 표시(종류 · 연도 · 출처 주소). 계약에 없는 칸(소개 등)은 두지 않습니다.
   - PUT은 새 칸 가운데 처음 값과 달라진 것만 보냅니다(`features/edit-organization/model/detail.ts`). 빠진 칸은 서버가 그대로 두고 `null`을 보내면 지우며, `identifiers`는 `null`이나 빈 목록이 모두 지웁니다. 목록은 통째로 바뀌므로 저장 사이에 가져오기가 더한 번호는 지워집니다.
   - 상위 조직: 확인된 조직을 서버에서 이름으로 찾습니다(20개씩 첫 쪽, 더 있으면 개수를 알리고 이름을 더 입력하게 함). 자기 자신은 뺍니다. 하위 조직을 상위로 고르는 것은 서버가 400으로 막고 그 안내를 보입니다.
