@@ -54,9 +54,13 @@ export function useOrganizationsPage() {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const last = pages - 1;
 
+  // 주소는 렌더 때의 params가 아니라 지금 주소(window.location)에서 바꾼다: 빠르게 잇달아 누르면 앞 변경이 아직 params에 오지 않아 덮어쓰기 때문이다.
   // 갈래를 바꾸는 것은 이동이라 되돌아갈 수 있게 쌓고, 펼치기 · 접기 · 쪽은 쌓지 않는다
-  const go = (next: URLSearchParams, mode: 'push' | 'replace') => {
-    const query = next.toString();
+  const change = (
+    next: (live: URLSearchParams) => URLSearchParams,
+    mode: 'push' | 'replace',
+  ) => {
+    const query = next(new URLSearchParams(window.location.search)).toString();
     window.history[mode === 'push' ? 'pushState' : 'replaceState'](
       null,
       '',
@@ -69,7 +73,7 @@ export function useOrganizationsPage() {
   const overshot =
     !searching && list.isSuccess && !list.isPlaceholderData && page > last;
   useEffect(() => {
-    if (overshot) go(withPage(params, last), 'replace');
+    if (overshot) change((live) => withPage(live, last), 'replace');
   });
 
   return {
@@ -78,7 +82,9 @@ export function useOrganizationsPage() {
     pages,
     page,
     setPage: (next: number) =>
-      searching ? setSearchPage(next) : go(withPage(params, next), 'replace'),
+      searching
+        ? setSearchPage(next)
+        : change((live) => withPage(live, next), 'replace'),
     filter,
     setFilter,
     searching,
@@ -86,17 +92,16 @@ export function useOrganizationsPage() {
     counts: Object.fromEntries(
       CATEGORIES.map((item, index) => [item.id, counted[index]]),
     ) as Record<string, number | undefined>,
-    selectCategory: (next: Category) => go(withCategory(params, next), 'push'),
+    selectCategory: (next: Category) =>
+      change((live) => withCategory(live, next), 'push'),
     opened: new Set(opened),
     toggle: (id: string) =>
-      go(
-        withOpened(
-          params,
-          opened.includes(id)
-            ? opened.filter((item) => item !== id)
-            : [...opened, id],
-        ),
-        'replace',
-      ),
+      change((live) => {
+        const ids = openedOf(live);
+        return withOpened(
+          live,
+          ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id],
+        );
+      }, 'replace'),
   };
 }
