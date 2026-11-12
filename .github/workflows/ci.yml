@@ -20,9 +20,13 @@ jobs:
     runs-on: [self-hosted, macOS, ARM64, dearby-admin]
     steps:
       - uses: actions/checkout@v7
+      # 운영(Vercel)은 engines.node(>=26)를 만족하는 가장 높은 제공 major를 쓰고, 새 major는 LTS가 된 뒤에 더해 왔다.
+      # 그래서 >=26 대신 가장 높은 LTS(lts/*)를 받는다. >=26이면 새 major가 Current로 나오는 날 CI만 먼저 오른다.
+      # 이 러너는 한 번 받은 판을 계속 쓰니 check-latest로 운영처럼 새 패치를 받는다
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: lts/*
+          check-latest: true
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint
