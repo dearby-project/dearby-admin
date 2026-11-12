@@ -16,6 +16,13 @@ export function flattenTree(
   });
 }
 
+/** 맨 위부터 그 분류까지의 한국어 이름 경로("회사 › 사원"). 펼친 나무에 없으면(아직 못 받았거나 방금 지움) fallback */
+export const categoryPath = (
+  rows: CategoryRow[] | undefined,
+  id: string,
+  fallback: string,
+) => rows?.find((row) => row.node.id === id)?.path.join(' › ') ?? fallback;
+
 /** 그 분류와 그 아래 모든 분류의 id. 부모로 고를 수 없다(순환) */
 export function selfAndDescendants(node: CategoryNode): Set<string> {
   const ids = new Set<string>([node.id]);
