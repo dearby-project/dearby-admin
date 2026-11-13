@@ -12,15 +12,8 @@ import {
   Text,
 } from '@dearby/design-system';
 import type { Tag } from '@/entities/program';
+import { containsKeyword } from '@/shared/lib';
 import { LoadError } from '@/shared/ui';
-
-// 이름에 넣은 글자가 들어 있으면(대소문자 무시) 남긴다. cmdk 기본 거르기(흩어진 글자 맞춤)는 엉뚱한 태그까지 남긴다
-const containsName = (_value: string, search: string, keywords?: string[]) =>
-  keywords?.some((name) =>
-    name.toLowerCase().includes(search.trim().toLowerCase()),
-  )
-    ? 1
-    : 0;
 
 /**
  * 태그 고르기: 고른 태그(붙인 순서)를 칩으로 보이고 칩의 X로 뗀다. "태그 붙이기"를 누르면 태그 사전에서 찾는 목록이 펼쳐진다.
@@ -97,7 +90,7 @@ export function TagPicker({
           <LoadError message={error} onRetry={onRetry} />
         ) : (
           <Command
-            filter={containsName}
+            filter={containsKeyword}
             className="max-h-72"
             onKeyDown={(event) => {
               if (event.key !== 'Escape') return;

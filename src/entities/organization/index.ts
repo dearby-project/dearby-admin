@@ -6,6 +6,7 @@ export {
   LIST_KEY,
   mergeOrganization,
   ORGANIZATIONS_KEY,
+  RANK_KEY,
   SEARCH_KEY,
   UNVERIFIED_KEY,
   updateOrganization,

@@ -26,6 +26,11 @@ export const CHILDREN_KEY = ['organizations', 'children'] as const;
 export const DETAIL_KEY = ['organizations', 'detail'] as const;
 /** 상위 조직 · 합칠 대상 고르기의 검색 결과(확인 여부 · 검색어가 뒤에 붙는다) */
 export const SEARCH_KEY = ['organizations', 'search'] as const;
+/**
+ * 조직 직급(entities/organization-rank)의 조회. 개요와 조직마다의 쓸 직급(조직 id가 뒤에 붙는다)이다.
+ * 종류 · 상위 조직이 바뀌면 출처가 바뀌므로 조직 쓰기 뒤 다시 받기에 같이 걸리게 이 키 아래에 둔다
+ */
+export const RANK_KEY = ['organizations', 'rank'] as const;
 
 /** 미확인 목록 쿼리 키의 앞부분(쪽마다 뒤에 붙는다). 확인 · 합치기 · 지우기 뒤에 다시 불러온다 */
 export const UNVERIFIED_KEY = ['organizations', 'unverified'] as const;
@@ -196,7 +201,7 @@ export const updateOrganization = (id: string, input: OrganizationInput) =>
 /**
  * 쓰기 뒤에 조직 쿼리를 다시 받는 함수. 목록 · 하위 목록 · 미확인 목록 · 상세를 다시 받고,
  * 선택기 검색 결과는 열려 있는 시트가 흔들리지 않게 오래된 것으로만 표시한다(다음에 열거나 입력하면 새로 받는다).
- * gone을 주면 그 조직의 상세 · 하위 목록은 다시 받지 않는다(지웠거나 합쳐 이미 없다)
+ * gone을 주면 그 조직의 상세 · 하위 목록 · 쓸 직급은 다시 받지 않는다(지웠거나 합쳐 이미 없다)
  */
 export function useRefreshOrganizations(gone?: string) {
   const queryClient = useQueryClient();
@@ -210,7 +215,9 @@ export function useRefreshOrganizations(gone?: string) {
       predicate: ({ queryKey }) =>
         queryKey[1] !== SEARCH_KEY[1] &&
         !(
-          (queryKey[1] === DETAIL_KEY[1] || queryKey[1] === CHILDREN_KEY[1]) &&
+          (queryKey[1] === DETAIL_KEY[1] ||
+            queryKey[1] === CHILDREN_KEY[1] ||
+            queryKey[1] === RANK_KEY[1]) &&
           queryKey[2] === gone
         ),
     });

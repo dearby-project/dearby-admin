@@ -34,6 +34,7 @@ function CategoriesScreen() {
       kind={model.kind}
       onKind={model.selectKind}
       rows={model.rows}
+      ranks={model.ranks}
       loading={model.loading}
       error={model.error}
       onRetry={model.retry}

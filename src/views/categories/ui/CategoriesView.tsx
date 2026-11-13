@@ -4,6 +4,7 @@ import {
   EmptyHeader,
   EmptyTitle,
   Skeleton,
+  Text,
 } from '@dearby/design-system';
 import {
   CATEGORY_KIND_LABEL,
@@ -11,6 +12,7 @@ import {
   type CategoryRow,
 } from '@/entities/category';
 import { CategorySheet, DeleteCategory } from '@/features/edit-category';
+import type { RankOverview } from '@/entities/organization-rank';
 import {
   DataCell,
   DataRow,
@@ -20,6 +22,7 @@ import {
   PageHeader,
 } from '@/shared/ui';
 import { KindTabs } from './KindTabs';
+import { RankDefaults, type RankSection } from './RankDefaults';
 
 const COLUMNS = [
   { label: '이름' },
@@ -34,12 +37,14 @@ const INDENT = 24;
 
 /**
  * 분류 그리기(상태 없음): 값과 동작은 모두 props로 받는다. 나무를 표 하나로 펼쳐 보인다(형제는 서버 순서).
- * 이름은 언어마다의 글(names)을 그린다. 줄마다 아래에 추가 · 고치기 · 지우기, 화면 머리에 맨 위 단계 만들기
+ * 이름은 언어마다의 글(names)을 그린다. 줄마다 아래에 추가 · 고치기 · 지우기, 화면 머리에 맨 위 단계 만들기.
+ * 직급 탭은 나무 위에 조직 종류 기본값과 직급을 붙인 조직을 보인다
  */
 export function CategoriesView({
   kind,
   onKind,
   rows,
+  ranks,
   loading,
   error,
   onRetry,
@@ -48,6 +53,8 @@ export function CategoriesView({
   onKind: (kind: CategoryKind) => void;
   /** 펼친 나무(아직 못 받았으면 없음) */
   rows: CategoryRow[] | undefined;
+  /** 직급 탭에서만: 조직 종류 기본값과 직급을 붙인 조직 */
+  ranks: RankSection | undefined;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -76,6 +83,14 @@ export function CategoriesView({
         }
       />
       <KindTabs value={kind} onChange={onKind} />
+      {ranks && (
+        <>
+          <RankDefaults {...ranks} />
+          <Text variant="control" className="mb-3">
+            {label} 나무
+          </Text>
+        </>
+      )}
       <LoadingRegion loading={loading}>
         {loading ? (
           <TableSkeleton />
@@ -95,6 +110,7 @@ export function CategoriesView({
                 kind={kind}
                 row={row}
                 rows={rows}
+                overview={ranks?.overview}
               />
             ))}
           </DataTable>
@@ -108,10 +124,12 @@ function CategoryTableRow({
   kind,
   row,
   rows,
+  overview,
 }: {
   kind: CategoryKind;
   row: CategoryRow;
   rows: CategoryRow[];
+  overview: RankOverview | undefined;
 }) {
   const { names, position, aliases } = row.node;
   const parentPath = row.path.slice(0, -1).join(' › ');
@@ -170,6 +188,7 @@ function CategoryTableRow({
           <DeleteCategory
             kind={kind}
             row={row}
+            overview={overview}
             trigger={
               <Button
                 type="button"

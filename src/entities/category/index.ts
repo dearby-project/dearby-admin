@@ -11,7 +11,12 @@ export {
   aliasesProblem,
   parseAliases,
 } from './lib/aliases';
-export { flattenTree, nextPosition, selfAndDescendants } from './lib/tree';
+export {
+  categoryPath,
+  flattenTree,
+  nextPosition,
+  selfAndDescendants,
+} from './lib/tree';
 export { CATEGORY_KIND_LABEL, CATEGORY_KINDS } from './model/types';
 export type {
   CategoryInput,

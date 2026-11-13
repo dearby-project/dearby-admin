@@ -39,6 +39,8 @@ import {
   Pager,
 } from '@/shared/ui';
 
+import { RankLine, type RankState } from './RankLine';
+
 const COLUMNS = [{ label: '하위 조직' }];
 
 /** 조직 상세 그리기(상태 없음): 값과 동작은 모두 props로 받는다 */
@@ -50,6 +52,7 @@ export function OrganizationDetailView({
   childrenError,
   onChildrenRetry,
   childrenLoading,
+  rank,
   total,
   page,
   pages,
@@ -63,6 +66,8 @@ export function OrganizationDetailView({
   childrenError: string | null;
   onChildrenRetry: () => void;
   childrenLoading: boolean;
+  /** 지금 쓰는 직급과 출처 */
+  rank: RankState;
   total: number;
   page: number;
   pages: number;
@@ -208,7 +213,10 @@ export function OrganizationDetailView({
             ),
           },
           { label: '첫 글자', value: organization.initial },
-          ...detailItems(organization),
+          ...detailItems(
+            organization,
+            <RankLine organization={organization} rank={rank} />,
+          ),
         ]}
       />
       {verified && (
@@ -287,8 +295,8 @@ export function OrganizationDetailView({
   );
 }
 
-/** 값이 있는 칸만 보인다(종류 · 학교 세부 · 홈페이지 · 주소 · 좌표 · 식별 번호 · 연도별 표시) */
-function detailItems(organization: Organization) {
+/** 값이 있는 칸만 보인다(종류 · 학교 세부 · 홈페이지 · 주소 · 좌표 · 식별 번호 · 연도별 표시). 직급은 종류에 따라 정해지므로 종류 · 학교 세부 다음에 둔다 */
+function detailItems(organization: Organization, rank: ReactNode) {
   const { kind, school, homepageDomain, address, coordinates } = organization;
   const items: { label: string; value: ReactNode }[] = [];
   if (kind) items.push({ label: '종류', value: KIND_LABELS[kind] });
@@ -302,6 +310,7 @@ function detailItems(organization: Organization) {
     if (parts.length > 0)
       items.push({ label: '학교 세부', value: parts.join(' · ') });
   }
+  items.push({ label: '직급', value: rank });
   if (homepageDomain)
     items.push({
       label: '홈페이지',

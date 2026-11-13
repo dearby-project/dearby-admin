@@ -66,7 +66,12 @@ export function ConfirmDialog({
           {message}
         </DialogDescription>
         {error && (
-          <Text variant="caption" tone="destructive" role="alert">
+          <Text
+            variant="caption"
+            tone="destructive"
+            role="alert"
+            className="whitespace-pre-line"
+          >
             {error}
           </Text>
         )}

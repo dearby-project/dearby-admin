@@ -24,6 +24,7 @@ export function OrganizationDetailPage({ id }: { id: string }) {
           : null
       }
       onChildrenRetry={() => void children.refetch()}
+      rank={model.rank}
       childrenLoading={children.isPending || children.isPlaceholderData}
       total={model.total}
       page={model.page}
