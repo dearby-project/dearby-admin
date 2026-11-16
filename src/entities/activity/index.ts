@@ -71,3 +71,13 @@ export type {
   TrackGroupMode,
   TrackIcon,
 } from './model/types';
+export {
+  relatedErrorMessage,
+  useContactShare,
+  useRelatedActivity,
+  useUpdateContactShare,
+  useUpdateRelatedActivity,
+  type ContactShare,
+  type RelatedActivity,
+  type RelatedTarget,
+} from './api/related';
