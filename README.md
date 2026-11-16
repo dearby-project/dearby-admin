@@ -88,12 +88,13 @@ src/
               edit-timetable: 시간표 편집기(기본 보기 · 섹션별 항목 · 대상 트랙 · 겹침 검사),
               decide-selection: 신청자 목록과 선발 결과(방식 · 단계 보기 · 여럿 표시 · 발표 미리 세기) · 수료,
               assign-tracks: 신청자의 트랙과 배정 구분 고르기, edit-questions: 지원서 질문 절,
+              edit-related-activity: 관련 활동 고르기 · 지우기, toggle-contact-share: 참가자 목록 연락처 공유 켜기,
               edit-chapters: 챕터 절(이름 · 순서 · 속한 일정, 통째로 저장), edit-assignment: 과제 만들기 · 고치기 시트와 지우기
   entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me),
               category: 직무 · 직급 나무 API(종류를 받는 한 벌) · 펼치기 · 순서, organization: 목록(이름 검색 · 갈래 조건) · 하위 목록 · 나무의 가지(하위 조직 이어 받기) · 미확인 목록 · 상위 조직 · 합칠 대상 검색 · 상세 · 쓰기 · 로고 업로드 API,
               organization-rank: 종류 기본값 · 직급을 붙인 조직(개요) · 조직에서 쓸 직급 조회 · 붙이기 · 떼기 API,
               program: 목록 · 상세 · 쓰기 · 숨기기 · 태그 사전 · 커버 · 로고 업로드 API, 썸네일(프로그램 로고, 없으면 OrganizationLogo),
-              activity: 전체 목록(운영자용 조건) · 프로그램별 목록 · 상세 · 쓰기 · 닫기 API, 쉬는 날 · 회차 예외 · 나누기 · 보강 API, 기간 표기,
+              activity: 전체 목록(운영자용 조건) · 프로그램별 목록 · 상세 · 쓰기 · 닫기 API, 쉬는 날 · 회차 예외 · 나누기 · 보강 API, 관련 활동 · 연락처 공유 켜기 API, 기간 표기,
               timetable: 활동의 시간표 조회 · 통째로 바꾸기 API,
               participant: 신청자 목록 · 한 사람 · 트랙 정하기 · 선발 방식 · 표시 · 발표 · 수료 API, application-form: 지원서 질문 조회 · 통째로 바꾸기 API,
               assignment: 챕터 조회 · 통째로 바꾸기, 과제 목록 · 쓰기, 제출 현황 API와 오류 문장
@@ -231,6 +232,14 @@ src/
   - 나누기 · 보강 더하기는 활동의 일정 목록을 바꿔서, 저장하지 않은 고친 내용이 있으면 막고 끝나면 서버 값으로 폼을 다시 만듭니다(옛 초안으로 저장하면 새 일정이 지워지고 원래 일정의 끝이 되돌아간다). 고치기 · 취소 · 되돌리기 · 보강 표시는 활동 본문과 상관없어 언제든 됩니다.
 - 보강 표시: 저장된 반복 없는 활동 일정마다 스위치(`PUT` · `DELETE …/makeup`, 바로 저장). 위 일정 목록의 줄에도 "보강" 배지와 반복 일정의 "바꾼 회차 n · 취소한 회차 n"을 보입니다.
 - 서버에 없어 두지 않은 것: 92일 밖이나 지난 회차 고치기(서버가 펼쳐 주지 않는다), 회차 날짜 옮기기, 회차 하나의 시간표, "이 일정부터"의 장소 · 링크 바꾸기(나눈 뒤 일정 목록에서 고친다).
+
+## 관련 활동 · 연락처 공유
+
+활동 편집 화면(고치기만) 폼 아래의 "관련 활동" · "참가자 목록에서 연락처 공유" 절. 서버 [활동 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/activity.md) "관련 활동"(#260)과 [참가자 목록에서 공유 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/contact-share.md) "호스트의 켜기"(#261)를 씁니다(`entities/activity`의 `api/related.ts`, `features/edit-related-activity` · `features/toggle-contact-share`). 계약은 product/02-states-policies.md "관련 활동" · "참가자 목록에서 공유"입니다.
+
+- 둘 다 활동 본문과 따로 된 주소라 고르거나 스위치를 바꾸면 바로 저장되고, 활동 저장 본문에는 싣지 않습니다(활동 응답의 `related`도 읽지 않고 `GET …/related`로 받는다).
+- 관련 활동: 지금 값(`GET …/related`, 없으면 204)을 종류(활동(회차) · 시리즈) · 이름 · 시리즈의 지금 회차와 같은 호스트인지(다르면 "회원이 연 활동"으로 보인다는 안내)로 보입니다. "고르기 · 바꾸기"는 활동(회차) | 시리즈를 고르고 서버 이름 검색(활동은 운영자용 전체 목록 `q`, 시리즈는 운영자용 프로그램 목록 `q`, 20개, 입력을 0.25초 멈추면)으로 찾아 누르면 `PUT …/related {activityId | programId}`입니다. 이 활동과 이 활동의 시리즈는 막습니다(서버 400). "지우기"는 확인 대화상자로 묻고 `DELETE …/related`입니다. 신청 자격은 서버가 `NONE`만 받아 고르는 칸이 없습니다.
+- 연락처 공유: 스위치(`PUT …/contact-share {enabled}`, 기본 꺼짐)와 목록이 닫히는 날(`closesOn`, 끝을 모르면 닫지 않음)을 보입니다.
 
 ## 참가자 · 선발 결과
 

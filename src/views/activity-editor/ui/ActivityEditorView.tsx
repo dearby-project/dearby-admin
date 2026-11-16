@@ -7,6 +7,8 @@ import {
 } from '@/entities/activity';
 import { ActivityEditorForm } from '@/features/edit-activity';
 import { QuestionsSection } from '@/features/edit-questions';
+import { RelatedSection } from '@/features/edit-related-activity';
+import { ContactShareSection } from '@/features/toggle-contact-share';
 import { CloseActivity, DeleteActivity } from '@/features/manage-activity';
 import { LoadError, PageHeader } from '@/shared/ui';
 
@@ -135,6 +137,12 @@ export function ActivityEditorView({
             editing={activity}
             onCreated={onCreated}
           />
+          {/* 관련 활동 · 연락처 공유는 활동 본문과 따로 저장한다(서버 주소가 따로다) */}
+          <RelatedSection
+            activityId={activity.id}
+            programId={activity.programId}
+          />
+          <ContactShareSection activityId={activity.id} />
           {/* 지원서 질문은 저장된 참여 방식이 앱 참여일 때만 둔다(서버가 바깥 신청 링크를 409로 막는다). 저장은 따로 한다 */}
           {activity.joinMode !== 'EXTERNAL' && (
             <QuestionsSection activityId={activity.id} />
