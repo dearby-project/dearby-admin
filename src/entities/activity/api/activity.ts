@@ -11,6 +11,7 @@ import type {
   ActivityPage,
   ActivitySummaryPage,
   RecruitmentStatus,
+  TrackSettingsInput,
 } from '../model/types';
 
 // 서버 활동 API(docs/api/activity.md). 조회는 공개이고 쓰기 · 닫기는 ADMIN(또는 권한이 있는 사람)이다
@@ -111,6 +112,22 @@ export const updateActivity = (id: string, input: ActivityInput) =>
     method: 'PUT',
     body: input,
   });
+
+/**
+ * 트랙 설정(서버 #272): 구분마다 다른 트랙의 일정 가리기, "지원할 때 고름" 항목마다 정원. 통째로 바꾸기이고 200 활동.
+ * 활동 고치기(PUT)는 이 칸을 읽지 않고 그대로 둔다. 응답으로 활동 쿼리를 바꿔 둔다
+ */
+export function useUpdateTrackSettings(id: string) {
+  const queryClient = useQueryClient();
+  return async (input: TrackSettingsInput) => {
+    const activity = await authorizedFetch<Activity>(
+      `/v1/activities/${id}/track-settings`,
+      { method: 'PUT', body: input },
+    );
+    queryClient.setQueryData([...ACTIVITY_DETAIL_KEY, id], activity);
+    return activity;
+  };
+}
 
 /** 지우기. 참가 기록이 있으면 409 HAS_PARTICIPATIONS */
 export const deleteActivity = (id: string) =>

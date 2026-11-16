@@ -29,6 +29,8 @@ export function ConfirmDialog({
   onConfirm,
   pending,
   error,
+  warning,
+  blocked,
   onCloseFocus,
 }: {
   open: boolean;
@@ -42,6 +44,10 @@ export function ConfirmDialog({
   onConfirm: () => void;
   pending?: boolean;
   error?: string | null;
+  /** 확인하기 전에 알릴 빨강 안내(예: 정원을 넘어 서버가 받지 않는다) */
+  warning?: string | null;
+  /** 확인 버튼을 막는다(warning과 함께 쓴다) */
+  blocked?: boolean;
   /** 닫은 뒤 초점을 옮기는 함수(trigger 없이 연 대화상자). 없으면 연 버튼, 그것도 없으면 화면 제목으로 */
   onCloseFocus?: () => void;
 }) {
@@ -65,6 +71,15 @@ export function ConfirmDialog({
         <DialogDescription className="whitespace-pre-line text-body">
           {message}
         </DialogDescription>
+        {warning && (
+          <Text
+            variant="caption"
+            tone="destructive"
+            className="whitespace-pre-line"
+          >
+            {warning}
+          </Text>
+        )}
         {error && (
           <Text
             variant="caption"
@@ -92,7 +107,7 @@ export function ConfirmDialog({
             variant={variant}
             size="lg"
             className="flex-1"
-            disabled={pending}
+            disabled={pending || blocked}
             onClick={onConfirm}
           >
             {action}

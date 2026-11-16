@@ -2,6 +2,7 @@
 
 import type { Activity } from '@/entities/activity';
 import { useActivityForm } from '../model/useActivityForm';
+import { useTrackSettings } from '../model/useTrackSettings';
 import { ActivityEditor } from './ActivityEditor';
 import { HolidaysSection } from './HolidaysSection';
 import { OccurrencesSection } from './OccurrencesSection';
@@ -20,9 +21,14 @@ export function ActivityEditorForm({
   onCreated: (activity: Activity) => void;
 }) {
   const form = useActivityForm({ programId, editing, onCreated });
+  // 트랙 정원 · 가리기는 저장된 활동에만 있다(따로 된 주소로 저장한다)
+  const trackSettings = useTrackSettings(editing);
   return (
     <>
-      <ActivityEditor form={form} />
+      <ActivityEditor
+        form={form}
+        trackSettings={editing ? trackSettings : null}
+      />
       {editing && (
         <>
           <HolidaysSection activityId={editing.id} />

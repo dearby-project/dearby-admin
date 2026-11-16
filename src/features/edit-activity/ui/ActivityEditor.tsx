@@ -3,6 +3,7 @@ import { Button, FieldGroup, Segmented, Text } from '@dearby/design-system';
 import { activityErrorMessage, JOIN_MODE_LABELS } from '@/entities/activity';
 import { FIELD_LABELS, JOIN_MODES } from '../lib/draft';
 import type { ActivityForm } from '../model/useActivityForm';
+import type { TrackSettings } from '../model/useTrackSettings';
 import {
   LinesField,
   PlaceFields,
@@ -18,7 +19,14 @@ import { TrackGroupsEditor } from './TrackGroupsEditor';
  * 활동 편집기(전체 화면 폼): 기본값(이름 · 기간 · 장소 · 링크 · 자격 · 참여비 · 혜택), 참여 방식, 선발 단계, 일정, 구분, 충돌 경고, 저장.
  * 상태와 저장은 form(model)에서 온다. 저장하는 동안은 칸을 잠근다(응답으로 초안을 다시 만들 때 그 사이 고친 것이 사라지지 않게)
  */
-export function ActivityEditor({ form }: { form: ActivityForm }) {
+export function ActivityEditor({
+  form,
+  trackSettings,
+}: {
+  form: ActivityForm;
+  /** 트랙 정원 · 가리기(고치기에서만, 활동 저장과 따로 저장한다) */
+  trackSettings: TrackSettings | null;
+}) {
   const { draft, edit, save } = form;
   // 잠그면 누른 칸(글 칸에서 Enter)이 막혀 초점이 문서로 떨어지므로, 풀린 뒤 그 칸으로 돌려준다
   const focused = useRef<HTMLElement | null>(null);
@@ -198,7 +206,11 @@ export function ActivityEditor({ form }: { form: ActivityForm }) {
 
         <StagesEditor form={form} error={errorIn('stages')} />
         <ScheduleEditor form={form} error={errorIn('schedules')} />
-        <TrackGroupsEditor form={form} error={errorIn('groups')} />
+        <TrackGroupsEditor
+          form={form}
+          settings={trackSettings}
+          error={errorIn('groups')}
+        />
 
         {form.conflicts.length > 0 && (
           <section

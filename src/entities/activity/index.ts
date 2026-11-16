@@ -8,6 +8,7 @@ export {
   useActivity,
   useProgramActivities,
   useRefreshActivities,
+  useUpdateTrackSettings,
 } from './api/activity';
 export {
   changeOccurrence,
@@ -70,6 +71,7 @@ export type {
   TrackGroupLabel,
   TrackGroupMode,
   TrackIcon,
+  TrackSettingsInput,
 } from './model/types';
 export {
   relatedErrorMessage,
