@@ -5,7 +5,7 @@ import {
   optionsOf,
 } from '@/entities/organization';
 import type { DetailDraft } from '../model/detail';
-import { OptionSelect } from './OptionSelect';
+import { OptionSelect } from '@/shared/ui';
 
 const SOURCES = optionsOf(IDENTIFIER_LABELS);
 const DESIGNATIONS = optionsOf(DESIGNATION_LABELS);

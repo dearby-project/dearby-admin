@@ -11,6 +11,7 @@ export {
 } from './api/activity';
 export { activityErrorMessage } from './lib/errors';
 export { formatRange } from './lib/format';
+export { trackInfo, trackNames, type TrackInfo } from './lib/tracks';
 export {
   GROUP_LABEL_LABELS,
   JOIN_MODE_LABELS,
@@ -42,6 +43,8 @@ export type {
   ScheduleRepeat,
   Weekday,
   StatusOptionKind,
+  Track,
+  TrackGroup,
   TrackGroupLabel,
   TrackGroupMode,
   TrackIcon,

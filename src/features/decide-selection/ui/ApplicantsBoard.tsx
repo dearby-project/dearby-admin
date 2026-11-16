@@ -1,0 +1,624 @@
+'use client';
+
+import { useId, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useMutation } from '@tanstack/react-query';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Empty,
+  EmptyHeader,
+  EmptyTitle,
+  Icon,
+  Text,
+  toast,
+  ToggleGroup,
+  ToggleGroupItem,
+} from '@dearby/design-system';
+import { trackInfo, trackNames, type Activity } from '@/entities/activity';
+import {
+  announceSelection,
+  APPROVAL_STATUS_LABELS,
+  markSelection,
+  OUTCOME_LABELS,
+  participationErrorMessage,
+  useRefreshParticipants,
+  type Participant,
+  type SelectionSettings,
+  type StageOutcome,
+  type StageRef,
+} from '@/entities/participant';
+import { ApiError } from '@/shared/api';
+import { formatDateTime } from '@/shared/lib';
+import {
+  ConfirmDialog,
+  DataCell,
+  DataRow,
+  DataTable,
+  OptionSelect,
+  Section,
+} from '@/shared/ui';
+import {
+  atStage,
+  previewAnnouncement,
+  type AnnouncementPreview,
+} from '../lib/stages';
+import { ResultNoticeField } from './ResultNoticeField';
+
+const ALL = 'all';
+
+type Pending =
+  { kind: 'mark'; outcome: StageOutcome | null } | { kind: 'announce' };
+
+const STATUS_VARIANT = {
+  PENDING: 'outline',
+  APPROVED: 'mint',
+  REJECTED: 'muted',
+} as const;
+
+/** 단계 이름. 단계를 적지 않은 활동의 단계는 이름이 없어 "선발" */
+const stageName = (stage: StageRef | null | undefined) =>
+  stage ? (stage.name ?? '선발') : null;
+
+/** "다음 단계로 2명 · 확정 1명 · 탈락 3명" */
+function previewText(preview: AnnouncementPreview) {
+  return [
+    `다음 단계로 ${preview.advanced}명`,
+    `확정 ${preview.confirmed}명`,
+    `탈락 ${preview.rejected}명`,
+  ].join(' · ');
+}
+
+/**
+ * 신청자 목록과 선발 결과(서버 "선발 결과 발표", 계약 "결과를 알리는 방식" · "선발 단계"):
+ * 결과를 알리는 방식, 단계 보기, 단계에 있는 지원자 여럿에게 통과 · 탈락 표시, 한꺼번에 발표(트랙별로도).
+ * 발표 전에 바뀔 사람 수를 화면이 세어(lib/stages) 확인 대화상자에 보인다
+ */
+export function ApplicantsBoard({
+  activity,
+  participants,
+  settings,
+  detailHref,
+}: {
+  activity: Activity;
+  participants: Participant[];
+  settings: SelectionSettings;
+  detailHref: (userId: string) => string;
+}) {
+  const stages = settings.stages;
+  const staged = stages.length > 0;
+  const batch = settings.resultNotice === 'BATCH';
+  const [view, setView] = useState<string>(ALL);
+  // 표시 · 발표할 단계: 단계를 적지 않은 활동은 늘 null(단계 하나), 적은 활동은 고른 단계(전체 보기면 없음)
+  const stageId: string | null | undefined = staged
+    ? view === ALL
+      ? undefined
+      : view
+    : null;
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [target, setTarget] = useState<Record<string, string>>({});
+  const tracks = useMemo(() => trackInfo(activity), [activity]);
+  const refresh = useRefreshParticipants(activity.id);
+  const selectId = useId();
+
+  const rows =
+    staged && view !== ALL
+      ? participants.filter((p) => atStage(p, view))
+      : participants;
+  const selectable = (p: Participant) =>
+    stageId !== undefined && atStage(p, stageId);
+  const selectableRows = rows.filter(selectable);
+  // 보기가 바뀌거나 목록이 다시 와 고를 수 없게 된 사람은 빼고 센다
+  const chosen = selectableRows.filter((p) => selected.has(p.userId));
+  const allChosen =
+    selectableRows.length > 0 && chosen.length === selectableRows.length;
+
+  const changeView = (next: string) => {
+    setView(next);
+    setSelected(new Set());
+  };
+  const toggle = (userId: string, on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(userId);
+      else next.delete(userId);
+      return next;
+    });
+
+  // 발표 대상 트랙: 골라 담기가 아닌 구분마다 하나(비우면 모두)
+  const targetGroups = activity.trackGroups.filter(
+    (group) =>
+      group.id && (group.mode ?? 'APPLY') !== 'PICK' && group.tracks.length > 0,
+  );
+  const targetIds = Object.values(target).filter(Boolean);
+
+  const onError = (error: unknown) => {
+    if (
+      error instanceof ApiError &&
+      (error.code === 'NOT_AT_STAGE' ||
+        error.status === 400 ||
+        error.status === 404)
+    )
+      void refresh();
+  };
+  const mark = useMutation({
+    mutationFn: (outcome: StageOutcome | null) =>
+      markSelection(
+        activity.id,
+        stageId ?? null,
+        chosen.map((p) => ({ userId: p.userId, outcome })),
+      ),
+    onSuccess: async (_, outcome) => {
+      const n = chosen.length;
+      await refresh();
+      setSelected(new Set());
+      setPending(null);
+      toast(
+        !batch
+          ? `${n}명의 결과를 발표했어요`
+          : outcome === null
+            ? `${n}명의 표시를 지웠어요`
+            : `${n}명을 ${outcome === 'PASSED' ? '통과로' : '탈락으로'} 표시했어요`,
+      );
+    },
+    onError,
+  });
+  const announce = useMutation({
+    mutationFn: () =>
+      announceSelection(activity.id, stageId ?? null, targetIds),
+    onSuccess: async (summary) => {
+      await refresh();
+      setPending(null);
+      toast(
+        `발표했어요: ${previewText({ ...summary, staying: 0, approved: 0 })}`,
+      );
+    },
+    onError,
+  });
+
+  const announcePreview =
+    stageId !== undefined
+      ? previewAnnouncement({
+          activity,
+          participants,
+          stageId,
+          trackIds: targetIds,
+        })
+      : null;
+  const marked = announcePreview
+    ? announcePreview.advanced +
+      announcePreview.confirmed +
+      announcePreview.rejected
+    : 0;
+  const capacityProblem = (preview: AnnouncementPreview) =>
+    activity.capacity !== null &&
+    preview.confirmed > 0 &&
+    preview.approved + preview.confirmed > activity.capacity
+      ? `확정되면 정원 ${activity.capacity}명을 넘어요(지금 확정 ${preview.approved}명). 이대로는 발표되지 않아요`
+      : null;
+
+  // 확인 대화상자의 글
+  const dialog = (() => {
+    if (!pending || stageId === undefined) return null;
+    const where = staged
+      ? `${stageName(stages.find((s) => s.id === stageId) ?? null)} 단계`
+      : '선발';
+    if (pending.kind === 'announce' && announcePreview) {
+      const targetText =
+        targetIds.length > 0
+          ? `대상: ${trackNames(tracks, targetIds).join(' · ')}\n`
+          : '';
+      return {
+        title: `${where} 결과 발표`,
+        message: [
+          `${targetText}${previewText(announcePreview)}`,
+          announcePreview.staying > 0
+            ? `표시하지 않은 ${announcePreview.staying}명은 이 단계에 남아요`
+            : null,
+          capacityProblem(announcePreview),
+          '지원자에게 알림이 가고, 발표한 결과는 바꿀 수 없어요',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        action: '발표하기',
+      };
+    }
+    if (pending.kind === 'mark' && pending.outcome) {
+      // 바로 알림: 표시가 곧 발표다
+      const preview = previewAnnouncement({
+        activity,
+        participants,
+        stageId,
+        trackIds: [],
+        people: new Set(chosen.map((p) => p.userId)),
+        outcome: pending.outcome,
+      });
+      return {
+        title: `${chosen.length}명 ${OUTCOME_LABELS[pending.outcome]}`,
+        message: [
+          `바로 알림이라 표시하면 곧 발표돼요\n${previewText(preview)}`,
+          capacityProblem(preview),
+          '지원자에게 알림이 가고, 발표한 결과는 바꿀 수 없어요',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        action: `${OUTCOME_LABELS[pending.outcome]} 발표`,
+      };
+    }
+    return null;
+  })();
+  const confirming = pending?.kind === 'announce' ? announce : mark;
+
+  const markBy = (outcome: StageOutcome | null) => {
+    if (chosen.length === 0) return;
+    if (batch) mark.mutate(outcome);
+    else {
+      mark.reset();
+      setPending({ kind: 'mark', outcome });
+    }
+  };
+
+  const counts = {
+    PENDING: participants.filter((p) => p.approvalStatus === 'PENDING').length,
+    APPROVED: participants.filter((p) => p.approvalStatus === 'APPROVED')
+      .length,
+    REJECTED: participants.filter((p) => p.approvalStatus === 'REJECTED')
+      .length,
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      <Section title="선발 결과">
+        <ResultNoticeField
+          activityId={activity.id}
+          value={settings.resultNotice}
+        />
+        {!staged && (
+          <Text variant="caption" tone="muted" className="px-1">
+            선발 단계를 적지 않은 활동이라 단계가 하나예요. 통과하면 바로
+            확정돼요
+          </Text>
+        )}
+      </Section>
+
+      <section
+        aria-labelledby={`${selectId}-title`}
+        className="flex flex-col gap-3"
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <Text
+            as="h2"
+            id={`${selectId}-title`}
+            variant="control"
+            className="flex items-center gap-3"
+          >
+            신청자
+            <Text variant="body" tone="muted" tabular>
+              {`${participants.length}명 · 대기 ${counts.PENDING} · 확정 ${counts.APPROVED}${
+                activity.capacity !== null ? `/${activity.capacity}` : ''
+              } · 거절 ${counts.REJECTED}`}
+            </Text>
+          </Text>
+        </div>
+
+        {staged && (
+          <ToggleGroup
+            type="single"
+            aria-label="단계 보기"
+            value={view}
+            onValueChange={(next) => next && changeView(next)}
+            count={stages.length + 1}
+            index={
+              view === ALL ? 0 : stages.findIndex((s) => s.id === view) + 1
+            }
+            className="w-full max-w-2xl"
+          >
+            <ToggleGroupItem value={ALL}>전체</ToggleGroupItem>
+            {stages.map((stage, index) => (
+              <ToggleGroupItem key={stage.id} value={stage.id}>
+                {`${index + 1} ${stage.name}`}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        )}
+
+        {/* 표시 줄: 단계를 고른 뒤에만(단계가 하나면 늘) */}
+        {stageId === undefined ? (
+          <Text variant="caption" tone="muted" className="px-1">
+            단계를 고르면 그 단계에 있는 지원자에게 통과 · 탈락을 표시하고
+            발표할 수 있어요
+          </Text>
+        ) : (
+          <div className="flex flex-col gap-3 rounded-xl border border-border p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Text variant="body" className="mr-auto" aria-live="polite">
+                {chosen.length > 0
+                  ? `${chosen.length}명 고름`
+                  : '표시할 지원자를 골라 주세요'}
+              </Text>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-disabled={chosen.length === 0 || mark.isPending}
+                className="aria-disabled:opacity-50"
+                onClick={() => !mark.isPending && markBy('PASSED')}
+              >
+                {batch ? '통과로 표시' : '통과 발표'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-disabled={chosen.length === 0 || mark.isPending}
+                className="text-destructive aria-disabled:opacity-50"
+                onClick={() => !mark.isPending && markBy('FAILED')}
+              >
+                {batch ? '탈락으로 표시' : '탈락 발표'}
+              </Button>
+              {batch && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-disabled={chosen.length === 0 || mark.isPending}
+                  className="aria-disabled:opacity-50"
+                  onClick={() => !mark.isPending && markBy(null)}
+                >
+                  표시 지우기
+                </Button>
+              )}
+            </div>
+            {mark.isError && !pending && (
+              <Text variant="caption" tone="destructive" role="alert">
+                {participationErrorMessage(
+                  mark.error,
+                  '표시하지 못했어요. 다시 시도해 주세요',
+                )}
+              </Text>
+            )}
+            {batch && announcePreview && (
+              <div className="flex flex-col gap-2 border-t border-border pt-3">
+                {targetGroups.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Text variant="caption" tone="muted">
+                      발표 대상
+                    </Text>
+                    {targetGroups.map((group) => (
+                      <div key={group.id} className="w-44">
+                        <OptionSelect
+                          label={`발표 대상 ${group.name}`}
+                          value={target[group.id!] ?? ''}
+                          noneLabel={`${group.name}: 모두`}
+                          options={group.tracks.flatMap((track) =>
+                            track.id
+                              ? [
+                                  {
+                                    value: track.id,
+                                    label: `${group.name}: ${track.name}`,
+                                  },
+                                ]
+                              : [],
+                          )}
+                          onChange={(value) =>
+                            setTarget((prev) => ({
+                              ...prev,
+                              [group.id!]: value,
+                            }))
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Text variant="caption" tone="muted" className="mr-auto">
+                    {marked > 0
+                      ? `발표하면: ${previewText(announcePreview)}${
+                          announcePreview.staying > 0
+                            ? ` · 표시하지 않은 ${announcePreview.staying}명은 남아요`
+                            : ''
+                        }`
+                      : '발표할 표시가 없어요'}
+                  </Text>
+                  <Button
+                    type="button"
+                    size="sm"
+                    aria-disabled={marked === 0}
+                    className="aria-disabled:opacity-50"
+                    onClick={() => {
+                      if (marked === 0) return;
+                      announce.reset();
+                      setPending({ kind: 'announce' });
+                    }}
+                  >
+                    발표하기
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {rows.length === 0 ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>
+                {participants.length === 0
+                  ? '아직 신청한 사람이 없어요'
+                  : '이 단계에 있는 지원자가 없어요'}
+              </EmptyTitle>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <DataTable
+            caption="신청자"
+            columns={[
+              { label: '고르기', hidden: true, className: 'w-px' },
+              { label: '이름' },
+              { label: '상태', className: 'whitespace-nowrap' },
+              { label: '지금 단계', className: 'whitespace-nowrap' },
+              { label: '표시', className: 'whitespace-nowrap' },
+              { label: '탈락 단계', className: 'whitespace-nowrap' },
+              { label: '트랙' },
+              { label: '신청', className: 'whitespace-nowrap' },
+            ]}
+          >
+            {selectableRows.length > 0 && (
+              <DataRow>
+                <DataCell>
+                  <Checkbox
+                    aria-label="이 단계의 지원자 모두 고르기"
+                    checked={
+                      allChosen
+                        ? true
+                        : chosen.length > 0
+                          ? 'indeterminate'
+                          : false
+                    }
+                    onCheckedChange={(on) =>
+                      setSelected(
+                        on === true
+                          ? new Set(selectableRows.map((p) => p.userId))
+                          : new Set(),
+                      )
+                    }
+                  />
+                </DataCell>
+                <DataCell
+                  colSpan={7}
+                  className="text-caption text-muted-foreground"
+                >
+                  {`고를 수 있는 지원자 ${selectableRows.length}명 모두`}
+                </DataCell>
+              </DataRow>
+            )}
+            {rows.map((participant) => {
+              const name =
+                participant.name ?? participant.handle ?? '프로필 없음';
+              const selection = participant.selection;
+              const canSelect = selectable(participant);
+              return (
+                <DataRow key={participant.userId}>
+                  <DataCell>
+                    {canSelect ? (
+                      <Checkbox
+                        aria-label={`${name} 고르기`}
+                        checked={selected.has(participant.userId)}
+                        onCheckedChange={(on) =>
+                          toggle(participant.userId, on === true)
+                        }
+                      />
+                    ) : (
+                      <span className="sr-only">고를 수 없음</span>
+                    )}
+                  </DataCell>
+                  <DataCell header>
+                    <Link
+                      href={detailHref(participant.userId)}
+                      className="flex items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="flex min-w-0 flex-col">
+                        <span className="break-words">{name}</span>
+                        {participant.handle && (
+                          <Text variant="caption" tone="muted">
+                            {`@${participant.handle}`}
+                          </Text>
+                        )}
+                      </span>
+                      <Icon
+                        name="chevronRight"
+                        size={16}
+                        className="ml-auto shrink-0 text-muted-foreground"
+                      />
+                    </Link>
+                  </DataCell>
+                  <DataCell className="whitespace-nowrap">
+                    <Badge variant={STATUS_VARIANT[participant.approvalStatus]}>
+                      {APPROVAL_STATUS_LABELS[participant.approvalStatus]}
+                    </Badge>
+                  </DataCell>
+                  <DataCell className="whitespace-nowrap">
+                    {stageName(selection?.currentStage) ?? (
+                      <Text variant="body" tone="muted">
+                        없음
+                      </Text>
+                    )}
+                  </DataCell>
+                  <DataCell className="whitespace-nowrap">
+                    {selection?.mark ? (
+                      <Badge
+                        variant={
+                          selection.mark === 'PASSED' ? 'mint' : 'destructive'
+                        }
+                      >
+                        {`${OUTCOME_LABELS[selection.mark]} 표시`}
+                      </Badge>
+                    ) : (
+                      <Text variant="body" tone="muted">
+                        없음
+                      </Text>
+                    )}
+                  </DataCell>
+                  <DataCell className="whitespace-nowrap">
+                    {stageName(selection?.failedStage) ??
+                      (participant.approvalStatus === 'REJECTED' ? (
+                        <Text variant="body" tone="muted">
+                          바로 거절
+                        </Text>
+                      ) : (
+                        <Text variant="body" tone="muted">
+                          없음
+                        </Text>
+                      ))}
+                  </DataCell>
+                  <DataCell>
+                    {trackNames(tracks, participant.trackIds ?? []).join(
+                      ' · ',
+                    ) || (
+                      <Text variant="body" tone="muted">
+                        없음
+                      </Text>
+                    )}
+                  </DataCell>
+                  <DataCell className="whitespace-nowrap tabular-nums">
+                    {formatDateTime(participant.appliedAt)}
+                  </DataCell>
+                </DataRow>
+              );
+            })}
+          </DataTable>
+        )}
+      </section>
+
+      {dialog && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => !open && setPending(null)}
+          title={dialog.title}
+          message={dialog.message}
+          action={dialog.action}
+          variant="default"
+          onConfirm={() =>
+            pending?.kind === 'announce'
+              ? announce.mutate()
+              : pending?.kind === 'mark' && mark.mutate(pending.outcome)
+          }
+          pending={confirming.isPending}
+          error={
+            confirming.isError
+              ? participationErrorMessage(
+                  confirming.error,
+                  pending?.kind === 'announce'
+                    ? '발표하지 못했어요. 다시 시도해 주세요'
+                    : '표시하지 못했어요. 다시 시도해 주세요',
+                )
+              : null
+          }
+        />
+      )}
+    </div>
+  );
+}
