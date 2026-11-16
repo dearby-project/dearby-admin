@@ -20,6 +20,10 @@ export type ApplicantSelection = {
   mark: StageOutcome | null;
   /** 거절됐고 단계 발표로 끝났을 때 그 단계. 바로 결정으로 거절했으면 null */
   failedStage: StageRef | null;
+  /** 지금 단계가 그 사람의 마지막 단계인지(합격을 발표하면 확정). 대기가 아니면 null. #259 전 서버는 싣지 않는다 */
+  lastStage?: boolean | null;
+  /** 지금 단계 다음에 그 사람이 거칠 단계. 마지막 단계거나 대기가 아니면 null. #259 전 서버는 싣지 않는다 */
+  nextStage?: { id: string; name: string } | null;
 };
 
 /** 신청자 목록의 한 줄(GET /v1/activities/{id}/participants) */
@@ -65,6 +69,18 @@ export type SelectionSettings = {
 
 /** 표시 하나. outcome null은 표시 지우기 */
 export type SelectionMark = { userId: string; outcome: StageOutcome | null };
+
+/** 발표 미리 보기(GET …/selection-announcement-preview): 발표와 같은 함수로 센 수. 저장 · 알림은 없다 */
+export type AnnouncementPreviewResult = {
+  advanced: number;
+  confirmed: number;
+  rejected: number;
+  /** 확정되는 사람이 있고 승인된 수 + 확정되는 수가 정원을 넘는다(발표하면 409 FULL) */
+  overCapacity: boolean;
+  capacity: number | null;
+  /** 발표 뒤 승인된 수(지금 승인된 수 + confirmed) */
+  approvedAfter: number;
+};
 
 /** 발표 결과(바뀐 사람 수) */
 export type AnnouncementSummary = {

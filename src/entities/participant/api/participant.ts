@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { authorizedFetch } from '@/entities/session';
 import type {
+  AnnouncementPreviewResult,
   AnnouncementSummary,
   Participant,
   ParticipantDetail,
@@ -114,6 +115,33 @@ export const announceSelection = (
       body: { stageId, ...(trackIds.length > 0 && { trackIds }) },
     },
   );
+
+/**
+ * 발표 미리 보기(서버 #259): 그 단계 · 대상의 표시를 지금 발표하면 바뀔 수. 발표와 같은 함수로 센다.
+ * 신청자 쿼리 키 아래라 표시 · 발표 뒤 useRefreshParticipants가 함께 다시 받는다.
+ * 주소가 없는 옛 서버(404)나 실패면 화면이 직접 센 값으로 되돌아간다(쓰는 쪽)
+ */
+export function useAnnouncementPreview(
+  activityId: string,
+  stageId: string | null,
+  trackIds: string[],
+  enabled: boolean,
+) {
+  const query = new URLSearchParams();
+  if (stageId) query.set('stageId', stageId);
+  if (trackIds.length > 0) query.set('trackIds', trackIds.join(','));
+  const search = query.toString();
+  return useQuery({
+    enabled,
+    queryKey: [...PARTICIPANTS_KEY, activityId, 'preview', stageId, trackIds],
+    queryFn: () =>
+      authorizedFetch<AnnouncementPreviewResult>(
+        `/v1/activities/${activityId}/selection-announcement-preview${search ? `?${search}` : ''}`,
+      ),
+    // 옛 서버의 404를 되풀이하지 않는다(화면이 센 값으로 바로 보인다)
+    retry: false,
+  });
+}
 
 /** 수료 표시(true) · 지우기(false). 확정된 사람만(409 NOT_CONFIRMED), 활동 기간이 시작한 뒤만(409 PROGRAM_NOT_STARTED). 200 신청자 */
 export const setCompletion = (

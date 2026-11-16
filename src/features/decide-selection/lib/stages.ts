@@ -1,8 +1,10 @@
 import type { Activity } from '@/entities/activity';
 import type { Participant } from '@/entities/participant';
 
-// 서버 Selection.kt "decisionStages"와 같은 규칙을 화면이 센다: 발표 전에 몇 명이 다음 단계로 · 확정 · 탈락되는지 미리 보이려고
-// (서버에 미리 보기 API가 없다). 어긋나도 서버가 실제로 정하고 결과 수를 돌려준다
+// 서버 Selection.kt "decisionStages"와 같은 규칙을 화면이 센다: 발표 전에 몇 명이 다음 단계로 · 확정 · 탈락되는지 미리 보이려고.
+// 한꺼번에 발표의 수는 서버 미리 보기(#259)를 먼저 쓰고, 이 계산은 그 주소가 없거나 실패할 때와
+// 바로 알림(고른 사람만 세는 미리 보기가 서버에 없다)에 쓴다. 마지막 단계인지는 서버가 준 selection.lastStage를 먼저 믿는다.
+// 어긋나도 서버가 실제로 정하고 결과 수를 돌려준다
 
 /** 항목 id → 딸린 구분 id */
 export const groupOfTrack = (activity: Activity) =>
@@ -79,6 +81,9 @@ export type AnnouncementPreview = {
   staying: number;
   /** 지금 확정된 사람(정원 견주기) */
   approved: number;
+  /** 서버 미리 보기에서 받은 정원 판정과 정원. 화면이 센 값에는 없다 */
+  overCapacity?: boolean;
+  capacity?: number | null;
 };
 
 /** 그 단계(stageId)에 있는 대기 중인 지원자인지 */
@@ -123,7 +128,10 @@ export function previewAnnouncement({
     const mark = outcome ?? participant.selection?.mark ?? null;
     if (mark === null) preview.staying += 1;
     else if (mark === 'FAILED') preview.rejected += 1;
-    else if (decisionStages(activity, mine).at(-1) === stageId)
+    else if (
+      participant.selection?.lastStage ??
+      decisionStages(activity, mine).at(-1) === stageId
+    )
       preview.confirmed += 1;
     else preview.advanced += 1;
   }
