@@ -5,7 +5,10 @@ import {
   RECRUITMENT_STATUS_LABELS,
   type Activity,
 } from '@/entities/activity';
-import { ActivityEditorForm } from '@/features/edit-activity';
+import {
+  ActivityEditorForm,
+  TeamSettingsSection,
+} from '@/features/edit-activity';
 import { QuestionsSection } from '@/features/edit-questions';
 import { RelatedSection } from '@/features/edit-related-activity';
 import { ContactShareSection } from '@/features/toggle-contact-share';
@@ -146,6 +149,10 @@ export function ActivityEditorView({
           {/* 지원서 질문은 저장된 참여 방식이 앱 참여일 때만 둔다(서버가 바깥 신청 링크를 409로 막는다). 저장은 따로 한다 */}
           {activity.joinMode !== 'EXTERNAL' && (
             <QuestionsSection activityId={activity.id} />
+          )}
+          {/* 팀은 앱에서 신청받는 활동만 받는다(서버 409 NOT_APP_JOIN). 활동 본문과 따로 저장한다 */}
+          {activity.joinMode !== 'EXTERNAL' && (
+            <TeamSettingsSection activityId={activity.id} />
           )}
         </div>
       ) : error ? (
