@@ -74,7 +74,7 @@ npm run dev                   # http://localhost:3001
 src/
   app/        Next 경로만(레이아웃 · 페이지 · 공급자 · 로그인 BFF). 운영자 화면은 (admin) 묶음 아래
   views/      화면(FSD의 pages 계층, Next의 pages와 겹치지 않게 views)
-  views/      categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-editor · timetable-editor · participants · participant-detail · assignments · assignment-submissions · discord-callback
+  views/      categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-editor · timetable-editor · participants · participant-detail · assignments · assignment-submissions · club-requests · discord-callback
   widgets/    admin-shell: 왼쪽 메뉴와 내용 칸
   features/   auth: 로그인 버튼 · 디스코드 콜백 · 운영자 판정(AdminGate) · 로그아웃,
               edit-category: 분류(직무 · 직급) 만들기 · 고치기 시트와 지우기,
@@ -89,6 +89,7 @@ src/
               decide-selection: 신청자 목록과 선발 결과(방식 · 단계 보기 · 여럿 표시 · 발표 미리 세기) · 수료,
               assign-tracks: 신청자의 트랙과 배정 구분 고르기, edit-questions: 지원서 질문 절,
               edit-related-activity: 관련 활동 고르기 · 지우기, toggle-contact-share: 참가자 목록 연락처 공유 켜기,
+              decide-club-request: 동아리 등록 요청 승인 · 거절 시트,
               edit-chapters: 챕터 절(이름 · 순서 · 속한 일정, 통째로 저장), edit-assignment: 과제 만들기 · 고치기 시트와 지우기
   entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me),
               category: 직무 · 직급 나무 API(종류를 받는 한 벌) · 펼치기 · 순서, organization: 목록(이름 검색 · 갈래 조건) · 하위 목록 · 나무의 가지(하위 조직 이어 받기) · 미확인 목록 · 상위 조직 · 합칠 대상 검색 · 상세 · 쓰기 · 로고 업로드 API,
@@ -97,7 +98,8 @@ src/
               activity: 전체 목록(운영자용 조건) · 프로그램별 목록 · 상세 · 쓰기 · 닫기 API, 쉬는 날 · 회차 예외 · 나누기 · 보강 API, 관련 활동 · 연락처 공유 켜기 API, 기간 표기,
               timetable: 활동의 시간표 조회 · 통째로 바꾸기 API,
               participant: 신청자 목록 · 한 사람 · 트랙 정하기 · 선발 방식 · 표시 · 발표 · 수료 API, application-form: 지원서 질문 조회 · 통째로 바꾸기 API,
-              assignment: 챕터 조회 · 통째로 바꾸기, 과제 목록 · 쓰기, 제출 현황 API와 오류 문장
+              assignment: 챕터 조회 · 통째로 바꾸기, 과제 목록 · 쓰기, 제출 현황 API와 오류 문장,
+              club-request: 동아리 등록 요청 목록 · 결정 API
   shared/     api: fetch 감싼 함수 · 오류 문장, lib: PKCE · GIS · 화면 모드,
               ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 경로 · 고르기 칸 · 불러오기 · 편집기 틀(묶음 카드 · 줄 버튼 · 초점 옮기기) · 날짜와 시각 칸
 ```
@@ -112,7 +114,7 @@ src/
 ### 화면 틀
 
 - 넓은 화면 중심입니다(`widgets/admin-shell`). 왼쪽 메뉴(220, 화면 높이에 붙어 있음) · 오른쪽 내용(최대 1200). 768보다 좁으면 메뉴가 위로 올라가 가로로 넘깁니다. 맨 앞에 키보드용 "본문으로 건너뛰기"가 있습니다.
-- 메뉴: 조직 · 프로그램 · 활동 · 분류 · 승인 · 신고 · 문의 · 필터 구성. 화면이 있는 분류(`/categories`, 직무 · 직급 탭) · 조직(`/organizations`) · 프로그램(`/programs`) · 활동(`/activities`) · 신고 · 문의만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
+- 메뉴: 조직 · 프로그램 · 활동 · 분류 · 승인 · 신고 · 문의 · 필터 구성. 화면이 있는 분류(`/categories`, 직무 · 직급 탭) · 조직(`/organizations`) · 프로그램(`/programs`) · 활동(`/activities`) · 승인(`/club-requests`, 동아리 등록 요청) · 신고 · 문의만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
 - 화면마다 맨 위에 `PageHeader`(h1과 화면 액션)를 둡니다. 시트 · 대화상자는 연 버튼(Radix Trigger)으로 초점을 돌리고, 그 버튼이 사라졌으면(지움 · 합침) 화면 제목으로 옮깁니다(`restoreFocus`).
 - 첫 화면(`/`)은 아직 따로 없어 분류로 보냅니다.
 
@@ -308,6 +310,15 @@ src/
 
 - 서버에는 CORS 허용 주소가 따로 없습니다. 브라우저는 어드민 주소의 `/v1`(rewrites)만 부릅니다.
 - 미리 보기 배포 주소는 `ADMIN_ORIGIN` · 제공자 등록과 달라 로그인할 수 없습니다.
+
+## 동아리 등록 요청
+
+`/club-requests`(메뉴 "승인"). 서버 [소속 인증과 활동 등록 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/affiliation.md) "동아리 등록 요청"(#264)의 운영자 주소를 씁니다(`entities/club-request`, `features/decide-club-request`, `views/club-requests`). 계약은 product/02-states-policies.md "조직"의 동아리(회원이 등록을 요청하고 Dearby 운영자가 확인해 만듦)입니다.
+
+- 목록: `GET /v1/club-requests?status=`(최근 순, 서버가 500개까지 주고 쪽은 없다). 상태 거르기는 대기 · 승인 · 거절 · 전체(처음은 대기, 전체는 `status` 없이). 줄은 이름 · 교내 동아리면 대학(`parentOrganizationId`를 조직 조회로 이름과 상위 사슬로, 없으면 "교외 · 연합 동아리") · 공식 링크(새 탭) · 소개 · 요청 시각 · 상태(결정 시각, 승인이면 단 조직 상세로, 거절이면 사유)입니다.
+- 결정(대기 요청의 "결정하기" 시트): 요청 내용을 다시 보이고 승인 | 거절을 고릅니다. 승인은 "새 동아리 조직으로 만들기"(`{approved: true}`, 서버가 요청의 대학 아래 확인된 동아리를 만든다)나 "이미 등록된 동아리에 달기"(확인된 `kind: CLUB` 조직을 이름 검색, 처음 검색어는 요청 이름 → `{approved: true, organizationId}`)입니다. 거절은 사유(500자, 선택)를 `{approved: false, reason}`으로 보냅니다. 되돌릴 수 없고 요청한 회원에게 알림은 가지 않습니다(서버가 아직 보내지 않는다).
+- 409 `CLUB_REQUEST_DECIDED`(다른 운영자가 먼저 결정)는 풀어 쓰고 목록을 다시 받습니다. 결정하면 목록을 다시 받아 그 요청이 대기에서 빠집니다.
+- 서버 응답에 요청한 회원이 없어 누가 보냈는지는 보이지 않습니다.
 
 ## 신고 · 문의
 
