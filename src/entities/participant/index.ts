@@ -1,6 +1,8 @@
 export {
   announceSelection,
+  completeAll,
   markSelection,
+  setCompletion,
   updateParticipantTracks,
   useParticipant,
   useParticipants,

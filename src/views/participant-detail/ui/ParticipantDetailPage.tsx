@@ -97,6 +97,16 @@ export function ParticipantDetailPage({
                 ...(p.decidedAt
                   ? [{ label: '결정', value: formatDateTime(p.decidedAt) }]
                   : []),
+                ...(p.approvalStatus === 'APPROVED'
+                  ? [
+                      {
+                        label: '수료',
+                        value: p.completedAt
+                          ? formatDateTime(p.completedAt)
+                          : '아니요 (참가자 목록에서 표시해요)',
+                      },
+                    ]
+                  : []),
               ]}
             />
             <Section title="지원서 답">

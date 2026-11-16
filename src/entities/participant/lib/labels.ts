@@ -28,6 +28,13 @@ const MESSAGES: Record<string, string> = {
     '그 단계에 있지 않은 지원자가 섞여 있어 아무것도 바꾸지 않았어요. 목록을 다시 불러왔어요',
   NOT_APP_JOIN: '앱에서 신청받는 활동에만 쓸 수 있어요',
   APPLICATION_NOT_FOUND: '신청이 없거나 탈퇴한 사람이에요',
+  NOT_CONFIRMED: '참가가 확정된 사람만 수료로 표시할 수 있어요',
+  PROGRAM_NOT_STARTED:
+    '활동 기간이 시작한 뒤에 수료로 표시할 수 있어요. 활동 기간을 확인해 주세요',
+  NOT_PROGRAM: '이벤트에는 수료가 없어요. 프로그램 종류를 확인해 주세요',
+  NOT_PARTICIPANT: '참가자로 남긴 기록에만 수료를 남길 수 있어요',
+  APP_JOIN_ACTIVITY:
+    '앱에서 신청받는 활동의 수료는 호스트가 참가자 화면에서 표시해요',
 };
 
 export function participationErrorMessage(error: unknown, fallback: string) {
