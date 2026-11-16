@@ -3,9 +3,11 @@ import type {
   RecruitmentStatus,
   SchedulePhase,
   ScheduleRepeat,
+  StageRole,
   StatusOptionKind,
   Weekday,
   TrackGroupLabel,
+  TrackGroupMode,
   TrackIcon,
 } from '../model/types';
 
@@ -38,6 +40,19 @@ export const GROUP_LABEL_LABELS: Record<TrackGroupLabel, string> = {
   JOB_FAMILY: '직군',
   REGION: '지역',
   CUSTOM: '그 밖',
+};
+
+/** 구분의 방식(계약 "참가자의 트랙을 정하는 방식") */
+export const TRACK_GROUP_MODE_LABELS: Record<TrackGroupMode, string> = {
+  PICK: '골라 담기',
+  APPLY: '지원할 때 고름',
+  ASSIGN: '호스트가 배정',
+};
+
+/** 선발 일정이 단계에서 맡는 역할 */
+export const STAGE_ROLE_LABELS: Record<StageRole, string> = {
+  STEP: '진행',
+  ANNOUNCEMENT: '발표',
 };
 
 export const TRACK_ICON_LABELS: Record<TrackIcon, string> = {

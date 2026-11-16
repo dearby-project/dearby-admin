@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import {
   Button,
+  Checkbox,
   Field,
   FieldGroup,
   FieldLabel,
@@ -17,8 +18,11 @@ import {
 import {
   PHASE_LABELS,
   repeatSummary,
+  STAGE_ROLE_LABELS,
   STATUS_KIND_LABELS,
+  TRACK_GROUP_MODE_LABELS,
   type SchedulePhase,
+  type StageRole,
   type StatusOptionKind,
 } from '@/entities/activity';
 import { ConfirmDialog } from '@/shared/ui';
@@ -27,10 +31,24 @@ import {
   resolvedSchedules,
   type DraftSchedule,
 } from '../lib/draft';
+import {
+  canAttach,
+  liveTrackKeys,
+  scheduleGroupLabel,
+} from '../lib/schedule-rules';
 import { OPTION_MAX, type ActivityForm } from '../model/useActivityForm';
-import { DateTimeInputs, focusRow, RowActions, Section } from './inputs';
+import {
+  DateTimeInputs,
+  focusRow,
+  focusSoon,
+  RowActions,
+  Section,
+  SectionError,
+} from './inputs';
 
 const PHASES = ['SELECTION', 'ACTIVITY'] as const satisfies SchedulePhase[];
+const ROLES = ['STEP', 'ANNOUNCEMENT'] as const satisfies StageRole[];
+const NO_STAGE = '__none__';
 const KINDS = [
   'PASSED',
   'FAILED',
@@ -54,10 +72,17 @@ function when(schedule: DraftSchedule) {
 
 /**
  * 일정 편집기(시안 "어드민 일정 편집기"의 목록 판): 위의 보기 전환(기본 · 항목마다)으로 기본 일정과 항목 일정을 오가며 고친다.
- * 항목 일정은 기본 일정에 더해진다(서버 "일정그룹": 대신하는 일정은 없앴다). 항목 보기에서는 그 항목을 고르면 보일 일정을 아래에 미리 보인다
+ * 항목 일정은 기본 일정에 더해진다(서버 "일정그룹": 대신하는 일정은 없앴다). 항목 보기에서는 그 항목을 고르면 보일 일정을 아래에 미리 보인다.
+ * 여러 항목을 붙인 일정그룹도 보기 하나로 두고, 그 보기에서 붙일 항목을 고른다
  */
-export function ScheduleEditor({ form }: { form: ActivityForm }) {
-  const { draft, view, viewTrack, schedules } = form;
+export function ScheduleEditor({
+  form,
+  error,
+}: {
+  form: ActivityForm;
+  error: string | null;
+}) {
+  const { draft, view, viewTrack, viewGroup, schedules } = form;
   const id = useId();
   /** 대신하는 항목 일정이 있는 기본 일정을 빼기 전에 묻는다 */
   const [removing, setRemoving] = useState<{
@@ -78,10 +103,16 @@ export function ScheduleEditor({ form }: { form: ActivityForm }) {
       track.key,
       `${group.name.trim() || '묶음'} · ${track.name.trim() || '항목'}`,
     ]),
+    ...draft.scheduleGroups.map((group) => [
+      group.key,
+      `일정그룹 · ${scheduleGroupLabel(draft, group.trackKeys)}`,
+    ]),
   ]);
   const list: DraftSchedule[] = viewTrack
     ? viewTrack.schedules
-    : draft.schedules;
+    : viewGroup
+      ? viewGroup.schedules
+      : draft.schedules;
   const preview = viewTrack ? resolvedSchedules(draft, viewTrack) : [];
 
   const add = (phase: SchedulePhase) =>
@@ -116,6 +147,21 @@ export function ScheduleEditor({ form }: { form: ActivityForm }) {
           >
             활동 일정
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            icon="add"
+            aria-disabled={tracks.length < 2}
+            className="aria-disabled:opacity-50"
+            onClick={() => {
+              if (tracks.length < 2) return;
+              form.scheduleGroups.add();
+              focusSoon('[aria-label="일정 보기"] [aria-checked="true"]');
+            }}
+          >
+            일정그룹
+          </Button>
         </>
       }
     >
@@ -123,14 +169,20 @@ export function ScheduleEditor({ form }: { form: ActivityForm }) {
         <div className="-mx-1 overflow-x-auto px-1 pb-1">
           <Segmented
             label="일정 보기"
-            items={['base', ...tracks.map(({ track }) => track.key)]}
+            items={[
+              'base',
+              ...tracks.map(({ track }) => track.key),
+              ...draft.scheduleGroups.map((group) => group.key),
+            ]}
             value={viewValue}
             labels={labels}
             onChange={(value) =>
               form.setView(
                 value === 'base'
                   ? { kind: 'base' }
-                  : { kind: 'track', key: value },
+                  : draft.scheduleGroups.some((g) => g.key === value)
+                    ? { kind: 'group', key: value }
+                    : { kind: 'track', key: value },
               )
             }
             className="w-max min-w-full"
@@ -142,9 +194,16 @@ export function ScheduleEditor({ form }: { form: ActivityForm }) {
           이 항목을 고른 사람에게만 보이는 일정이에요. 기본 일정에 더해요
         </Text>
       )}
+      {viewGroup && (
+        <ScheduleGroupTracks form={form} groupKey={viewGroup.key} />
+      )}
       {list.length === 0 ? (
         <Text variant="body" tone="muted" className="px-1">
-          {viewTrack ? '이 항목만의 일정이 없어요' : '기본 일정이 없어요'}
+          {viewTrack
+            ? '이 항목만의 일정이 없어요'
+            : viewGroup
+              ? '이 일정그룹의 일정이 없어요'
+              : '기본 일정이 없어요'}
         </Text>
       ) : (
         <ol className="flex flex-col gap-3">
@@ -168,11 +227,7 @@ export function ScheduleEditor({ form }: { form: ActivityForm }) {
           ))}
         </ol>
       )}
-      {draft.scheduleGroups.length > 0 && (
-        <Text variant="caption" tone="muted" className="px-1">
-          {`여러 항목을 붙인 일정그룹이 ${draft.scheduleGroups.length}개 있어요. 이 화면에서는 고치지 않고 저장할 때 그대로 보내요`}
-        </Text>
-      )}
+      <SectionError message={error} />
       {viewTrack && (
         <div className="flex flex-col gap-2 rounded-md border border-border px-4 py-3">
           <Text variant="caption" tone="muted">
@@ -356,6 +411,9 @@ function ScheduleRow({
         )}
       </div>
       <Extras schedule={schedule} />
+      {schedule.phase === 'SELECTION' && form.draft.stages.length > 0 && (
+        <StagePicker schedule={schedule} name={name} form={form} />
+      )}
       {schedule.phase === 'SELECTION' && (
         <StatusOptions schedule={schedule} name={name} form={form} />
       )}
@@ -490,6 +548,167 @@ function StatusOptions({
             </Field>
           ))}
         </FieldGroup>
+      )}
+    </div>
+  );
+}
+
+/** 선발 과정 일정이 가리키는 단계와 역할(단계를 적은 활동에서만) */
+function StagePicker({
+  schedule,
+  name,
+  form,
+}: {
+  schedule: DraftSchedule;
+  name: string;
+  form: ActivityForm;
+}) {
+  const { stages } = form.draft;
+  const current = stages.find((stage) => stage.key === schedule.stage?.key);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Text variant="caption" tone="muted" aria-hidden>
+        선발 단계
+      </Text>
+      <Select
+        value={current?.key ?? NO_STAGE}
+        onValueChange={(value) =>
+          value !== NO_STAGE &&
+          form.schedules.setStage(schedule.key, { key: value })
+        }
+      >
+        <SelectTrigger
+          aria-label={`${name} 선발 단계`}
+          aria-invalid={!current}
+          className="w-48"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NO_STAGE} disabled>
+            단계 고르기
+          </SelectItem>
+          {stages.map((stage, index) => (
+            <SelectItem key={stage.key} value={stage.key}>
+              {`${index + 1}. ${stage.name.trim() || '이름 없는 단계'}`}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select
+        value={current ? schedule.stage!.role : NO_STAGE}
+        disabled={!current}
+        onValueChange={(value) =>
+          value !== NO_STAGE &&
+          form.schedules.setStage(schedule.key, { role: value as StageRole })
+        }
+      >
+        <SelectTrigger aria-label={`${name} 단계에서의 역할`} className="w-28">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NO_STAGE} disabled>
+            역할
+          </SelectItem>
+          {ROLES.map((role) => (
+            <SelectItem key={role} value={role}>
+              {STAGE_ROLE_LABELS[role]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/**
+ * 일정그룹에 붙일 항목 고르기: 구분마다 여러 개를 고를 수 있다(다른 구분끼리 그리고, 같은 구분끼리 또는).
+ * 골라 담기 구분은 붙일 수 없고, 선발 과정 일정이 있으면 지원할 때 고르는 구분만. 새 항목은 저장한 뒤 붙인다
+ */
+function ScheduleGroupTracks({
+  form,
+  groupKey,
+}: {
+  form: ActivityForm;
+  groupKey: string;
+}) {
+  const { draft } = form;
+  const group = draft.scheduleGroups.find((g) => g.key === groupKey);
+  if (!group) return null;
+  const attached = new Set(liveTrackKeys(draft, group.trackKeys));
+  const hasSelection = group.schedules.some((s) => s.phase === 'SELECTION');
+  const unsaved = draft.groups.some((g) => g.tracks.some((t) => !t.id));
+  return (
+    <div className="flex flex-col gap-3 rounded-md border border-border px-4 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Text variant="caption" tone="muted" className="flex-1">
+          붙인 항목을 모두 만족하는 사람에게 기본 일정에 더해 보여요. 다른
+          구분끼리는 그리고, 같은 구분끼리는 또는이에요
+        </Text>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="text-destructive"
+          onClick={() => {
+            form.scheduleGroups.remove(group.key);
+            focusSoon('[aria-label="일정 보기"] [aria-checked="true"]');
+          }}
+        >
+          일정그룹 빼기
+        </Button>
+      </div>
+      {draft.groups.map((g) => {
+        const allowed = canAttach(g, hasSelection);
+        return (
+          <fieldset key={g.key} className="flex flex-col gap-1.5">
+            <legend className="text-caption text-muted-foreground">
+              {`${g.name.trim() || '이름 없는 묶음'} (${TRACK_GROUP_MODE_LABELS[g.mode]})`}
+              {!allowed &&
+                (g.mode === 'PICK'
+                  ? ': 골라 담기는 붙일 수 없어요'
+                  : ': 선발 과정 일정이 있으면 붙일 수 없어요')}
+            </legend>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {g.tracks.map((track) => {
+                const on = attached.has(track.key);
+                // 붙인 것은 규칙에 어긋나도 뗄 수 있게 둔다
+                const disabled = !on && (!allowed || !track.id);
+                return (
+                  <label
+                    key={track.key}
+                    className="flex items-center gap-2 text-body aria-disabled:opacity-50"
+                    aria-disabled={disabled}
+                  >
+                    <Checkbox
+                      checked={on}
+                      disabled={disabled}
+                      onCheckedChange={(checked) =>
+                        form.scheduleGroups.toggleTrack(
+                          group.key,
+                          track.key,
+                          checked === true,
+                        )
+                      }
+                    />
+                    {track.name.trim() || '이름 없는 항목'}
+                    {!track.id && (
+                      <span className="text-caption text-muted-foreground">
+                        (저장 뒤)
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        );
+      })}
+      {unsaved && (
+        <Text variant="caption" tone="muted">
+          저장하지 않은 항목은 일정그룹에 붙일 수 없어요. 활동을 먼저 저장해
+          주세요(새 항목 하나의 일정은 그 항목 보기에서 바로 넣을 수 있어요)
+        </Text>
       )}
     </div>
   );

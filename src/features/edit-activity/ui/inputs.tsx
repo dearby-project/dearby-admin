@@ -339,3 +339,13 @@ export function RowActions({
     </div>
   );
 }
+
+/** 서버 400 안내를 그 절 안에 보인다(아래 저장 줄에도 같은 안내가 있다) */
+export function SectionError({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <Text variant="caption" tone="destructive" className="px-1">
+      {`저장하지 못했어요: ${message}`}
+    </Text>
+  );
+}

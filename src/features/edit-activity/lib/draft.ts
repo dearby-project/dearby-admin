@@ -8,8 +8,7 @@ import type {
   Schedule,
   SchedulePhase,
   ScheduleRepeat,
-  ScheduleStage,
-  SelectionStage,
+  StageRole,
   StatusOptionKind,
   TrackGroupLabel,
   TrackGroupMode,
@@ -53,9 +52,15 @@ export type DraftSchedule = {
   place: Place | null;
   onlineUrl: string | null;
   repeat: ScheduleRepeat | null;
-  /** 가리키는 선발 단계(받은 그대로). 선발 과정 일정일 때만 보낸다 */
-  stage: ScheduleStage | null;
+  /** 가리키는 선발 단계(단계의 key)와 역할. 선발 과정 일정이고 단계를 적은 활동일 때만 보낸다 */
+  stage: DraftStageRef | null;
 };
+
+/** 일정이 가리키는 선발 단계: 본문에서는 자리(index)지만 초안은 단계의 key로 들어 단계를 옮기거나 빼도 따라간다 */
+export type DraftStageRef = { key: string; role: StageRole };
+
+/** 선발 단계(순서와 이름) */
+export type DraftStage = { key: string; id?: string; name: string };
 
 /**
  * 항목 일정: replaces는 대신하는 기본 일정의 key(null이면 기본 일정에 더하는 일정).
@@ -114,11 +119,14 @@ export type DraftGroup = {
   tracks: DraftTrack[];
 };
 
-/** 항목을 둘 이상 붙인 일정그룹. trackIds는 받은 그대로(이미 저장된 항목의 id) */
+/**
+ * 항목을 둘 이상 붙인 일정그룹. trackKeys는 붙인 항목의 key(저장된 항목은 key가 서버 id다).
+ * 서버는 저장된 항목의 id만 받으므로 새 항목은 활동을 먼저 저장한 뒤 붙인다
+ */
 export type DraftScheduleGroup = {
   key: string;
   id?: string;
-  trackIds: string[];
+  trackKeys: string[];
   schedules: DraftSchedule[];
 };
 
@@ -137,9 +145,10 @@ export type Draft = {
   benefits: string;
   schedules: DraftSchedule[];
   groups: DraftGroup[];
-  /** 이 화면이 아직 고치지 않는 칸: 받은 그대로 들고 있다가 저장 때 다시 보낸다(빼면 서버가 지운다) */
+  /** 항목을 둘 이상 붙인 일정그룹(빼면 서버가 지운다) */
   scheduleGroups: DraftScheduleGroup[];
-  selectionStages: SelectionStage[];
+  /** 선발 단계. 적으면 모든 선발 과정 일정이 단계를 가리켜야 한다(서버 400) */
+  stages: DraftStage[];
   joinMode: JoinMode;
   capacity: string;
   minParticipants: string;
@@ -182,7 +191,10 @@ const fromPlace = (place: Place | null): DraftPlace => ({
   lng: place?.lng?.toString() ?? '',
 });
 const fromLines = (lines: string[] | null) => (lines ?? []).join('\n');
-const fromSchedule = (schedule: Schedule): DraftSchedule => ({
+const fromSchedule = (
+  schedule: Schedule,
+  stageKeys: string[],
+): DraftSchedule => ({
   key: schedule.id ?? newKey(),
   id: schedule.id,
   phase: schedule.phase,
@@ -198,7 +210,10 @@ const fromSchedule = (schedule: Schedule): DraftSchedule => ({
   place: schedule.place ?? null,
   onlineUrl: schedule.onlineUrl ?? null,
   repeat: schedule.repeat ?? null,
-  stage: schedule.stage ?? null,
+  stage:
+    schedule.stage && stageKeys[schedule.stage.index] !== undefined
+      ? { key: stageKeys[schedule.stage.index], role: schedule.stage.role }
+      : null,
 });
 
 export const newSchedule = (phase: SchedulePhase): DraftSchedule => ({
@@ -272,7 +287,7 @@ export const emptyDraft = (): Draft => ({
   schedules: [],
   groups: [],
   scheduleGroups: [],
-  selectionStages: [],
+  stages: [],
   joinMode: 'EXTERNAL',
   capacity: '',
   minParticipants: '',
@@ -280,7 +295,15 @@ export const emptyDraft = (): Draft => ({
 
 /** 받은 활동을 초안으로. 항목 일정의 대신하는 기본 일정은 replacesScheduleId(없으면 자리)로 찾는다 */
 export function toDraft(activity: Activity): Draft {
-  const schedules = activity.schedules.map(fromSchedule);
+  // #248 전 서버는 selectionStages · scheduleGroups를 싣지 않는다(빈 목록으로 읽는다)
+  const stages = (activity.selectionStages ?? []).map((stage) => ({
+    key: stage.id ?? newKey(),
+    id: stage.id,
+    name: stage.name,
+  }));
+  const stageKeys = stages.map((stage) => stage.key);
+  const read = (schedule: Schedule) => fromSchedule(schedule, stageKeys);
+  const schedules = activity.schedules.map(read);
   return {
     name: activity.name,
     recruitment: fromRange(activity.recruitment),
@@ -333,22 +356,19 @@ export function toDraft(activity: Activity): Draft {
               (schedule.replaces !== null
                 ? schedules[schedule.replaces]
                 : undefined);
-            return { ...fromSchedule(schedule), replaces: base?.key ?? null };
+            return { ...read(schedule), replaces: base?.key ?? null };
           }),
         };
       }),
     })),
-    // #248 전 서버는 두 칸이 없다(빈 목록으로 읽는다)
+    // 저장된 항목의 key는 서버 id라 trackIds가 그대로 key다
     scheduleGroups: (activity.scheduleGroups ?? []).map((group) => ({
       key: group.id ?? newKey(),
       id: group.id,
-      trackIds: [...group.trackIds],
-      schedules: group.schedules.map(fromSchedule),
+      trackKeys: [...group.trackIds],
+      schedules: group.schedules.map(read),
     })),
-    selectionStages: (activity.selectionStages ?? []).map((stage) => ({
-      ...(stage.id && { id: stage.id }),
-      name: stage.name,
-    })),
+    stages,
     // 이 화면이 모르는 참여 방식도 받은 값 그대로 둔다(고치기는 전체 바꾸기라 바꾸면 서버 값을 덮어쓴다)
     joinMode: activity.joinMode,
     capacity: activity.capacity?.toString() ?? '',
@@ -387,7 +407,11 @@ function toPlace(place: DraftPlace): Place | null {
   return Object.values(value).every((v) => v === null) ? null : value;
 }
 
-function toSchedule(schedule: DraftSchedule): Schedule {
+function toSchedule(
+  schedule: DraftSchedule,
+  stageIndex: Map<string, number>,
+): Schedule {
+  const stage = schedule.stage ? stageIndex.get(schedule.stage.key) : undefined;
   return {
     ...(schedule.id && { id: schedule.id }),
     phase: schedule.phase,
@@ -412,10 +436,10 @@ function toSchedule(schedule: DraftSchedule): Schedule {
       schedule.phase === 'ACTIVITY' && !schedule.undated
         ? schedule.repeat
         : null,
-    // 단계는 선발 과정의 일정만 가리킨다(활동 일정에 보내면 400). 응답의 stage.id는 서버가 읽지 않아 뺀다
+    // 단계는 선발 과정의 일정만 가리킨다(활동 일정에 보내면 400). 단계를 빼면 그것을 가리키던 일정은 가리키지 않는다
     stage:
-      schedule.phase === 'SELECTION' && schedule.stage
-        ? { index: schedule.stage.index, role: schedule.stage.role }
+      schedule.phase === 'SELECTION' && schedule.stage && stage !== undefined
+        ? { index: stage, role: schedule.stage.role }
         : null,
   };
 }
@@ -445,6 +469,13 @@ export function toInput(draft: Draft, programId: string): ActivityInput {
   const baseIndex = new Map(
     draft.schedules.map((schedule, index) => [schedule.key, index]),
   );
+  const stageIndex = new Map(
+    draft.stages.map((stage, index) => [stage.key, index]),
+  );
+  const write = (schedule: DraftSchedule) => toSchedule(schedule, stageIndex);
+  const trackIds = new Map(
+    draft.groups.flatMap((g) => g.tracks).map((t) => [t.key, t.id]),
+  );
   return {
     programId,
     name: draft.name.trim(),
@@ -457,7 +488,7 @@ export function toInput(draft: Draft, programId: string): ActivityInput {
     preferredEligibility: parseLines(draft.preferredEligibility),
     fee: text(draft.fee),
     benefits: parseLines(draft.benefits),
-    schedules: draft.schedules.map(toSchedule),
+    schedules: draft.schedules.map(write),
     trackGroups: draft.groups.map((group) => ({
       ...(group.id && { id: group.id }),
       label: group.label,
@@ -482,7 +513,7 @@ export function toInput(draft: Draft, programId: string): ActivityInput {
           // 받은 대신하기를 본문 schedules의 자리로 되돌려 보낸다(기본 일정을 빼거나 옮기면 자리도 함께 바뀐다).
           // #248 뒤 서버는 늘 null을 주므로 늘 null이 간다(null이 아니면 400)
           schedules: track.schedules.map((schedule) => ({
-            ...toSchedule(schedule),
+            ...write(schedule),
             replaces:
               schedule.replaces === null
                 ? null
@@ -491,12 +522,18 @@ export function toInput(draft: Draft, programId: string): ActivityInput {
         },
       })),
     })),
+    // 빠진 항목(지운 항목)은 싣지 않는다. 새 항목(id 없음)이 남으면 저장 전 검사가 막는다
     scheduleGroups: draft.scheduleGroups.map((group) => ({
       ...(group.id && { id: group.id }),
-      trackIds: group.trackIds,
-      schedules: group.schedules.map(toSchedule),
+      trackIds: group.trackKeys
+        .map((key) => trackIds.get(key))
+        .filter((id): id is string => Boolean(id)),
+      schedules: group.schedules.map(write),
     })),
-    selectionStages: draft.selectionStages,
+    selectionStages: draft.stages.map((stage) => ({
+      ...(stage.id && { id: stage.id }),
+      name: stage.name.trim(),
+    })),
     joinMode: draft.joinMode,
     capacity: app ? number(draft.capacity) : null,
     minParticipants: app ? number(draft.minParticipants) : null,
