@@ -13,6 +13,7 @@ import {
   Text,
 } from '@dearby/design-system';
 import {
+  activityErrorMessage,
   GROUP_LABEL_LABELS,
   TRACK_GROUP_MODE_LABELS,
   TRACK_ICON_LABELS,
@@ -30,6 +31,12 @@ import {
   type OverrideField,
 } from '../lib/draft';
 import type { ActivityForm } from '../model/useActivityForm';
+import {
+  canHide,
+  canLimit,
+  capacityProblem,
+  type TrackSettings,
+} from '../model/useTrackSettings';
 import {
   focusRow,
   focusSoon,
@@ -63,9 +70,12 @@ const TRACK_MAX = 20;
  */
 export function TrackGroupsEditor({
   form,
+  settings,
   error,
 }: {
   form: ActivityForm;
+  /** 트랙 정원 · 가리기(고치기에서만). 만들기에는 없다 */
+  settings: TrackSettings | null;
   error: string | null;
 }) {
   const { draft, edit } = form;
@@ -104,6 +114,7 @@ export function TrackGroupsEditor({
                 group={group}
                 index={index}
                 form={form}
+                settings={settings}
                 last={index === draft.groups.length - 1}
                 onChange={(mutate) => edit((d) => mutate(d.groups[index]))}
                 onMove={(dir) => edit((d) => move(d.groups, index, dir))}
@@ -117,7 +128,151 @@ export function TrackGroupsEditor({
         </ol>
       )}
       <SectionError message={error} />
+      {settings?.any && <TrackSettingsBar settings={settings} />}
     </Section>
+  );
+}
+
+/**
+ * 트랙 설정 저장 줄: 가리기 · 정원은 활동 본문과 따로 된 주소(track-settings)라 활동의 "저장하기"와 따로 저장한다.
+ * 활동 폼 안이라 type="button"이다(Enter로 활동이 저장되지 않게 정원 칸은 Enter를 이 저장으로 돌린다)
+ */
+function TrackSettingsBar({ settings }: { settings: TrackSettings }) {
+  const { save } = settings;
+  const blocked = !settings.dirty || settings.problem !== null;
+  return (
+    <div className="flex flex-col gap-2 border-t border-border pt-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Text variant="caption" tone="muted" className="flex-1 px-1">
+          {settings.dirty
+            ? '저장하지 않은 트랙 정원 · 가리기가 있어요. 활동 저장과 따로 저장해요'
+            : '트랙 정원 · 다른 트랙의 일정 가리기는 활동 저장과 따로 저장해요'}
+        </Text>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-disabled={blocked || save.isPending}
+          className="aria-disabled:opacity-50"
+          onClick={settings.submit}
+        >
+          트랙 설정 저장하기
+        </Button>
+      </div>
+      {settings.problem && (
+        <Text variant="caption" tone="destructive" className="px-1">
+          {settings.problem}
+        </Text>
+      )}
+      {save.isError && (
+        <Text
+          variant="caption"
+          tone="destructive"
+          role="alert"
+          className="px-1"
+        >
+          {activityErrorMessage(
+            save.error,
+            '트랙 설정을 저장하지 못했어요. 다시 시도해 주세요',
+          )}
+        </Text>
+      )}
+    </div>
+  );
+}
+
+/** 묶음의 트랙 설정 칸: 다른 트랙의 일정 가리기(참가자가 트랙에 속하는 구분만). 저장된 묶음 · 방식에서만 고친다 */
+function GroupSettings({
+  group,
+  name,
+  settings,
+}: {
+  group: DraftGroup;
+  name: string;
+  settings: TrackSettings;
+}) {
+  const saved = settings.savedGroup(group.id);
+  const savedMode = saved?.mode ?? 'APPLY';
+  // 활동을 저장하면 방식에 맞지 않는 설정은 서버가 뗀다(골라 담기는 가리기, 지원할 때 고름이 아니면 정원)
+  const dropped = saved
+    ? [
+        !canHide(group.mode) && saved.hideOtherTracks ? '가리기' : null,
+        !canLimit(group.mode) &&
+        canLimit(savedMode) &&
+        saved.tracks.some((t) => t.capacity != null)
+          ? '트랙 정원'
+          : null,
+      ].filter(Boolean)
+    : [];
+  return (
+    <>
+      {dropped.length > 0 && (
+        <Text variant="caption" tone="amber" className="px-1">
+          {`방식을 바꿔 활동을 저장하면 이 묶음의 ${dropped.join(' · ')} 설정이 지워져요`}
+        </Text>
+      )}
+      {canHide(group.mode) &&
+        (!saved ? (
+          <Text variant="caption" tone="muted" className="px-1">
+            {canLimit(group.mode)
+              ? '다른 트랙의 일정 가리기 · 트랙 정원은 활동을 저장한 뒤 정할 수 있어요'
+              : '다른 트랙의 일정 가리기는 활동을 저장한 뒤 정할 수 있어요'}
+          </Text>
+        ) : !canHide(savedMode) ? (
+          <Text variant="caption" tone="muted" className="px-1">
+            {canLimit(group.mode)
+              ? '방식을 바꿨어요. 활동을 저장한 뒤 가리기 · 트랙 정원을 정할 수 있어요'
+              : '방식을 바꿨어요. 활동을 저장한 뒤 가리기를 정할 수 있어요'}
+          </Text>
+        ) : (
+          <HideSwitch
+            groupId={saved.id}
+            name={name}
+            settings={settings}
+            note={
+              canLimit(group.mode) && !canLimit(savedMode)
+                ? '방식을 바꿨어요. 트랙 정원은 활동을 저장한 뒤 정할 수 있어요'
+                : null
+            }
+          />
+        ))}
+    </>
+  );
+}
+
+/** 다른 트랙의 일정 가리기 스위치(저장된 방식과 지금 방식 모두 가릴 수 있을 때) */
+function HideSwitch({
+  groupId,
+  name,
+  settings,
+  note,
+}: {
+  groupId: string;
+  name: string;
+  settings: TrackSettings;
+  note: string | null;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="flex items-center gap-2 px-1 text-body">
+        <Switch
+          checked={settings.hideOf(groupId)}
+          onCheckedChange={(on) => settings.setHide(groupId, on)}
+          aria-label={`${name} 다른 트랙의 일정 가리기`}
+        />
+        다른 트랙의 일정 가리기
+      </label>
+      <Text variant="caption" tone="muted" className="px-1">
+        켜면 확정된 참가자에게 공통 일정과 자기 트랙의 일정만 보여요. 아직
+        배정받지 않은 참가자에게는 공통 일정만 보여요. 방문자 · 지원자 ·
+        호스트는 모두 봐요
+      </Text>
+      {note && (
+        <Text variant="caption" tone="muted" className="px-1">
+          {note}
+        </Text>
+      )}
+    </div>
   );
 }
 
@@ -125,6 +280,7 @@ function GroupCard({
   group,
   index,
   form,
+  settings,
   last,
   onChange,
   onMove,
@@ -133,12 +289,19 @@ function GroupCard({
   group: DraftGroup;
   index: number;
   form: ActivityForm;
+  settings: TrackSettings | null;
   last: boolean;
   onChange: (mutate: (group: DraftGroup) => void) => void;
   onMove: (d: -1 | 1) => void;
   onRemove: () => void;
 }) {
   const id = useId();
+  // 정원 칸은 저장된 "지원할 때 고름" 묶음이고 방식을 바꾸지 않았을 때만
+  const saved = settings?.savedGroup(group.id);
+  const limits =
+    settings && saved && canLimit(group.mode) && saved.mode === group.mode
+      ? settings
+      : null;
   // 이름이 같거나 비어도 화면 읽기에서 갈리게 순번을 붙인다
   const name = `${index + 1}번 묶음 ${group.name.trim()}`.trim();
   return (
@@ -227,6 +390,9 @@ function GroupCard({
       <Text variant="caption" tone="muted" className="px-1">
         {MODE_HINTS[group.mode]}
       </Text>
+      {settings && (
+        <GroupSettings group={group} name={name} settings={settings} />
+      )}
       <ol aria-label={`${name}의 항목`} className="flex flex-col gap-2">
         {group.tracks.map((track, i) => (
           <li key={track.key} data-row={track.key}>
@@ -234,6 +400,7 @@ function GroupCard({
               track={track}
               name={`${name}의 ${i + 1}번 항목`}
               form={form}
+              limits={limits}
               first={i === 0}
               last={i === group.tracks.length - 1}
               only={group.tracks.length === 1}
@@ -272,6 +439,7 @@ function TrackRow({
   track,
   name: label,
   form,
+  limits,
   first,
   last,
   only,
@@ -283,6 +451,8 @@ function TrackRow({
   /** 화면 읽기의 줄 이름("1번 묶음 캠퍼스의 2번 항목") */
   name: string;
   form: ActivityForm;
+  /** 트랙 정원을 둘 수 있는 묶음이면 트랙 설정(저장된 지원할 때 고름 묶음) */
+  limits: TrackSettings | null;
   first: boolean;
   last: boolean;
   /** 묶음의 마지막 항목은 뺄 수 없다(묶음마다 항목 1개 이상) */
@@ -318,6 +488,7 @@ function TrackRow({
           }
           className="h-10 min-w-40 flex-1 rounded-md bg-background px-3"
         />
+        {limits && <CapacityInput track={track} name={name} limits={limits} />}
         <Button
           type="button"
           variant="outline"
@@ -388,6 +559,58 @@ function TrackRow({
             </Button>
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** 트랙 정원 칸(비우면 정원 없음). 저장하지 않은 항목은 id가 없어 활동을 저장한 뒤 넣는다 */
+function CapacityInput({
+  track,
+  name,
+  limits,
+}: {
+  track: DraftTrack;
+  name: string;
+  limits: TrackSettings;
+}) {
+  const id = useId();
+  const saved = limits.savedTrack(track.id);
+  if (!saved?.id)
+    return (
+      <Text variant="caption" tone="muted" className="w-28">
+        정원: 저장 뒤
+      </Text>
+    );
+  const trackId = saved.id;
+  const value = limits.capacityOf(trackId);
+  const problem = capacityProblem(value);
+  return (
+    <div className="flex items-center gap-1.5">
+      <label htmlFor={id} className="text-caption text-muted-foreground">
+        <span className="sr-only">{`${name} `}</span>정원
+      </label>
+      <Input
+        id={id}
+        inputMode="numeric"
+        value={value}
+        placeholder="제한 없음"
+        autoComplete="off"
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? `${id}-problem` : undefined}
+        onChange={(e) => limits.setCapacity(trackId, e.target.value)}
+        // 활동 폼 안이라 Enter가 활동을 저장하지 않게 트랙 설정 저장으로 돌린다
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          limits.submit();
+        }}
+        className="h-10 w-24 rounded-md border border-border bg-background px-3 tabular-nums aria-invalid:border-destructive"
+      />
+      {problem && (
+        <span id={`${id}-problem`} className="sr-only">
+          {problem}
+        </span>
       )}
     </div>
   );

@@ -168,7 +168,16 @@ export type TrackOverrides = {
   schedules: TrackSchedule[];
 };
 
-export type Track = { id?: string; name: string; overrides: TrackOverrides };
+export type Track = {
+  id?: string;
+  name: string;
+  overrides: TrackOverrides;
+  /**
+   * 응답만(서버 #272 "트랙 설정"): 트랙 정원. 없으면 null. "지원할 때 고름" 구분의 항목에만 둔다.
+   * 활동 본문(PUT)은 읽지 않고 따로 된 주소(track-settings)로 바꾼다. #272 전 서버는 싣지 않는다
+   */
+  capacity?: number | null;
+};
 
 export type TrackGroupLabel =
   'TRACK' | 'FIELD' | 'JOB_FAMILY' | 'REGION' | 'CUSTOM';
@@ -186,6 +195,11 @@ export type TrackGroup = {
   tracks: Track[];
   /** #248 전 서버는 싣지 않는다(그때의 뜻은 APPLY). 빼고 보내면 서버가 APPLY로 저장한다 */
   mode?: TrackGroupMode;
+  /**
+   * 응답만(서버 #272 "트랙 설정"): 확정된 참가자에게 다른 트랙의 일정을 가린다. 골라 담기 구분에는 없다.
+   * 활동 본문(PUT)은 읽지 않고 따로 된 주소(track-settings)로 바꾼다. #272 전 서버는 싣지 않는다(꺼짐)
+   */
+  hideOtherTracks?: boolean;
 };
 
 /** 항목을 둘 이상 붙인 일정그룹(서버 활동 API "일정그룹"). 항목이 없으면 활동 schedules, 하나면 그 항목의 overrides.schedules */
@@ -236,6 +250,18 @@ export type Activity = {
   minParticipants: number | null;
   /** 닫은 시각(UTC ISO 8601). 닫지 않았으면 null */
   closedAt: string | null;
+};
+
+/**
+ * 트랙 설정 본문(PUT /v1/activities/{id}/track-settings, 통째로 바꾸기): 빠진 묶음은 가리기를 끄고 빠진 항목은 정원을 비운다.
+ * tracks는 "지원할 때 고름" 묶음에만 싣는다(그 밖의 묶음에 정원을 넣으면 400)
+ */
+export type TrackSettingsInput = {
+  trackGroups: {
+    id: string;
+    hideOtherTracks: boolean;
+    tracks?: { id: string; capacity: number | null }[];
+  }[];
 };
 
 export type ActivityPage = { items: Activity[]; totalCount: number };
