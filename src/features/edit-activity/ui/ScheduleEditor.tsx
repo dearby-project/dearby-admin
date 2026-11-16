@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import {
+  Badge,
   Button,
   Checkbox,
   Field,
@@ -21,6 +22,7 @@ import {
   STAGE_ROLE_LABELS,
   STATUS_KIND_LABELS,
   TRACK_GROUP_MODE_LABELS,
+  type Schedule,
   type SchedulePhase,
   type StageRole,
   type StatusOptionKind,
@@ -410,7 +412,7 @@ function ScheduleRow({
           </div>
         )}
       </div>
-      <Extras schedule={schedule} />
+      <Extras schedule={schedule} saved={form.savedSchedule(schedule.id)} />
       {schedule.phase === 'SELECTION' && form.draft.stages.length > 0 && (
         <StagePicker schedule={schedule} name={name} form={form} />
       )}
@@ -421,8 +423,20 @@ function ScheduleRow({
   );
 }
 
-/** 반복 · 장소 · 온라인 링크: 이 화면이 고치지 않는 칸이라 읽기만 한다(저장하면 그대로 다시 보낸다) */
-function Extras({ schedule }: { schedule: DraftSchedule }) {
+/**
+ * 반복 · 장소 · 온라인 링크: 이 화면이 고치지 않는 칸이라 읽기만 한다(저장하면 그대로 다시 보낸다).
+ * 저장된 일정의 보강 표시와 바꾸거나 취소한 회차 수도 보인다(아래 "반복 회차와 보강"에서 따로 바꾼다)
+ */
+function Extras({
+  schedule,
+  saved,
+}: {
+  schedule: DraftSchedule;
+  saved: Schedule | undefined;
+}) {
+  const exceptions = saved?.exceptions ?? [];
+  const cancelled = exceptions.filter((e) => e.cancelled).length;
+  const changed = exceptions.length - cancelled;
   const place = schedule.place
     ? [schedule.place.name, schedule.place.short ?? schedule.place.address]
         .filter(Boolean)
@@ -432,12 +446,19 @@ function Extras({ schedule }: { schedule: DraftSchedule }) {
     schedule.repeat && `반복 ${repeatSummary(schedule.repeat)}`,
     place && `장소 ${place}`,
     schedule.onlineUrl && `링크 ${schedule.onlineUrl}`,
+    schedule.repeat && changed > 0 && `바꾼 회차 ${changed}`,
+    schedule.repeat && cancelled > 0 && `취소한 회차 ${cancelled}`,
   ].filter(Boolean);
-  if (items.length === 0) return null;
+  if (items.length === 0 && !saved?.makeup) return null;
   return (
-    <Text variant="caption" tone="muted" className="break-all">
-      {items.join(' · ')}
-    </Text>
+    <div className="flex flex-wrap items-center gap-2">
+      {saved?.makeup && <Badge variant="mint">보강</Badge>}
+      {items.length > 0 && (
+        <Text variant="caption" tone="muted" className="break-all">
+          {items.join(' · ')}
+        </Text>
+      )}
+    </div>
   );
 }
 

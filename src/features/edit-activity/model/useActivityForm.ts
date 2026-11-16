@@ -31,6 +31,7 @@ import {
   type OverrideField,
   newKey,
 } from '../lib/draft';
+import { savedSchedules } from '../lib/occurrences';
 import { scheduleRuleProblems, STAGE_MAX } from '../lib/schedule-rules';
 
 /** 일정 편집기의 보기: 기본 일정, 항목 하나(그 항목의 일정), 여러 항목을 붙인 일정그룹 */
@@ -195,9 +196,23 @@ export function useActivityForm({
   const [draft, setDraft] = useState<Draft>(() =>
     editing ? toDraft(editing) : emptyDraft(),
   );
+  /** 마지막으로 받은(저장한) 활동의 초안. 지금 초안과 본문이 다르면 저장하지 않은 고친 내용이 있다 */
+  const [baseline, setBaseline] = useState<Draft>(draft);
   const [view, setView] = useState<ScheduleView>({ kind: 'base' });
   const refreshActivities = useRefreshActivities();
   const refreshPrograms = useRefreshPrograms();
+  const bodyProgram = editing?.programId ?? programId;
+  const dirty =
+    JSON.stringify(toInput(draft, bodyProgram)) !==
+    JSON.stringify(toInput(baseline, bodyProgram));
+
+  /** 서버가 바꾼 활동으로 초안을 다시 만든다(나누기 · 보강 더하기 뒤: 옛 초안으로 저장하면 새 일정이 지워진다) */
+  const reset = (activity: Activity) => {
+    const next = toDraft(activity);
+    setDraft(next);
+    setBaseline(next);
+    setView({ kind: 'base' });
+  };
 
   const edit: Edit = (mutate) =>
     setDraft((current) => {
@@ -218,7 +233,9 @@ export function useActivityForm({
       await Promise.all([refreshActivities(), refreshPrograms()]);
       toast(editing ? '활동을 고쳤어요' : '활동을 만들었어요');
       if (editing) {
-        setDraft(toDraft(activity));
+        const next = toDraft(activity);
+        setDraft(next);
+        setBaseline(next);
         // 지금 보던 항목 · 일정그룹이 응답에서 새 key(서버 id)를 받으면 그것을 계속 보인다
         if (view.kind === 'track') {
           const index = tracksOf(draft).findIndex((t) => t.key === view.key);
@@ -248,6 +265,14 @@ export function useActivityForm({
 
   return {
     editing: Boolean(editing),
+    /** 저장하지 않은 고친 내용이 있는지 */
+    dirty,
+    /** 서버에 저장된 일정(보강 표시 · 회차 예외는 활동 본문 밖이라 초안에 없다) */
+    savedSchedule: (id: string | undefined) =>
+      id && editing
+        ? savedSchedules(editing).find((s) => s.schedule.id === id)?.schedule
+        : undefined,
+    reset,
     draft,
     edit,
     problems,

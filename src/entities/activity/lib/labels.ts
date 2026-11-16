@@ -70,7 +70,7 @@ export const labelOf = <K extends string>(
   value: string,
 ) => labels[value as K] ?? value;
 
-const WEEKDAY_LABELS: Record<Weekday, string> = {
+export const WEEKDAY_LABELS: Record<Weekday, string> = {
   SUNDAY: '일',
   MONDAY: '월',
   TUESDAY: '화',
