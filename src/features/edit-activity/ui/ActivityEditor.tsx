@@ -11,10 +11,11 @@ import {
   TextField,
 } from './inputs';
 import { ScheduleEditor } from './ScheduleEditor';
+import { StagesEditor } from './StagesEditor';
 import { TrackGroupsEditor } from './TrackGroupsEditor';
 
 /**
- * 활동 편집기(전체 화면 폼): 기본값(이름 · 기간 · 장소 · 링크 · 자격 · 참여비 · 혜택), 참여 방식, 일정, 구분, 충돌 경고, 저장.
+ * 활동 편집기(전체 화면 폼): 기본값(이름 · 기간 · 장소 · 링크 · 자격 · 참여비 · 혜택), 참여 방식, 선발 단계, 일정, 구분, 충돌 경고, 저장.
  * 상태와 저장은 form(model)에서 온다. 저장하는 동안은 칸을 잠근다(응답으로 초안을 다시 만들 때 그 사이 고친 것이 사라지지 않게)
  */
 export function ActivityEditor({ form }: { form: ActivityForm }) {
@@ -32,6 +33,11 @@ export function ActivityEditor({ form }: { form: ActivityForm }) {
   };
   const app = draft.joinMode !== 'EXTERNAL';
   const unknownJoinMode = !JOIN_MODES.some((mode) => mode === draft.joinMode);
+  // 서버 400을 칸 이름으로 고른 절 안에도 보인다
+  const errorIn = (section: typeof form.errorSection) =>
+    form.errorSection === section && section
+      ? activityErrorMessage(save.error, '')
+      : null;
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
@@ -190,8 +196,9 @@ export function ActivityEditor({ form }: { form: ActivityForm }) {
           )}
         </Section>
 
-        <ScheduleEditor form={form} />
-        <TrackGroupsEditor form={form} />
+        <StagesEditor form={form} error={errorIn('stages')} />
+        <ScheduleEditor form={form} error={errorIn('schedules')} />
+        <TrackGroupsEditor form={form} error={errorIn('groups')} />
 
         {form.conflicts.length > 0 && (
           <section

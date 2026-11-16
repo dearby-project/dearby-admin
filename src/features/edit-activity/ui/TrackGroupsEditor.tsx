@@ -14,8 +14,10 @@ import {
 } from '@dearby/design-system';
 import {
   GROUP_LABEL_LABELS,
+  TRACK_GROUP_MODE_LABELS,
   TRACK_ICON_LABELS,
   type TrackGroupLabel,
+  type TrackGroupMode,
   type TrackIcon,
 } from '@/entities/activity';
 import {
@@ -36,11 +38,19 @@ import {
   RangeFields,
   RowActions,
   Section,
+  SectionError,
   TextField,
 } from './inputs';
 
 const LABELS = Object.keys(GROUP_LABEL_LABELS) as TrackGroupLabel[];
 const ICONS = Object.keys(TRACK_ICON_LABELS) as TrackIcon[];
+const MODES = Object.keys(TRACK_GROUP_MODE_LABELS) as TrackGroupMode[];
+/** 방식마다의 뜻(서버 "구분의 방식") */
+const MODE_HINTS: Record<TrackGroupMode, string> = {
+  PICK: '참가자는 속하지 않고 시간표에서 골라 담아요. 일정을 넣을 수 없어요',
+  APPLY: '지원자가 지원할 때 골라요. 선발 과정 · 활동 일정 모두 넣을 수 있어요',
+  ASSIGN: '호스트가 참가자를 배정해요. 활동 일정만 넣을 수 있어요',
+};
 const NO_ICON = '__none__';
 const GROUP_MAX = 5;
 const TRACK_MAX = 20;
@@ -48,9 +58,16 @@ const TRACK_MAX = 20;
 /**
  * 구분 편집(시안 ③-f~h "어드민은 기본값 폼 그대로 두고 구분 절 항목마다 이 항목만 다르게"):
  * 묶음(종류 · 이름 · 아이콘)마다 항목을 두고, 항목마다 "이 항목만 다르게"를 펼쳐 칸을 골라 덮어쓴다.
- * 항목의 일정은 위 일정 편집기의 보기 전환에서 고친다. 묶음 순서가 해석 순서다(같은 칸은 뒤 묶음이 이긴다)
+ * 항목의 일정은 위 일정 편집기의 보기 전환에서 고친다. 묶음 순서가 해석 순서다(같은 칸은 뒤 묶음이 이긴다).
+ * 묶음마다 참가자의 항목을 정하는 방식(골라 담기 · 지원할 때 고름 · 호스트가 배정)을 고른다
  */
-export function TrackGroupsEditor({ form }: { form: ActivityForm }) {
+export function TrackGroupsEditor({
+  form,
+  error,
+}: {
+  form: ActivityForm;
+  error: string | null;
+}) {
   const { draft, edit } = form;
   const addId = useId();
   return (
@@ -99,6 +116,7 @@ export function TrackGroupsEditor({ form }: { form: ActivityForm }) {
           ))}
         </ol>
       )}
+      <SectionError message={error} />
     </Section>
   );
 }
@@ -178,6 +196,25 @@ function GroupCard({
             ))}
           </SelectContent>
         </Select>
+        <Select
+          value={group.mode}
+          onValueChange={(value) =>
+            onChange((g) => {
+              g.mode = value as TrackGroupMode;
+            })
+          }
+        >
+          <SelectTrigger aria-label={`${name} 방식`} className="w-40">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {MODES.map((mode) => (
+              <SelectItem key={mode} value={mode}>
+                {TRACK_GROUP_MODE_LABELS[mode]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <RowActions
           name={name}
           first={index === 0}
@@ -187,6 +224,9 @@ function GroupCard({
           onRemove={onRemove}
         />
       </div>
+      <Text variant="caption" tone="muted" className="px-1">
+        {MODE_HINTS[group.mode]}
+      </Text>
       <ol aria-label={`${name}의 항목`} className="flex flex-col gap-2">
         {group.tracks.map((track, i) => (
           <li key={track.key} data-row={track.key}>

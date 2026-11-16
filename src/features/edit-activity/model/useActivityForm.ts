@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from '@dearby/design-system';
+import { ApiError } from '@/shared/api';
 import {
   createActivity,
   updateActivity,
   useRefreshActivities,
   type Activity,
   type SchedulePhase,
+  type StageRole,
 } from '@/entities/activity';
 import { useRefreshPrograms } from '@/entities/program';
 import {
@@ -24,12 +26,31 @@ import {
   type Draft,
   type DraftDateTime,
   type DraftSchedule,
+  type DraftScheduleGroup,
   type DraftTrack,
   type OverrideField,
+  newKey,
 } from '../lib/draft';
+import { scheduleRuleProblems, STAGE_MAX } from '../lib/schedule-rules';
 
-/** 일정 편집기의 보기: 기본 일정이나 항목 하나(그 항목의 일정) */
-export type ScheduleView = { kind: 'base' } | { kind: 'track'; key: string };
+/** 일정 편집기의 보기: 기본 일정, 항목 하나(그 항목의 일정), 여러 항목을 붙인 일정그룹 */
+export type ScheduleView =
+  | { kind: 'base' }
+  | { kind: 'track'; key: string }
+  | { kind: 'group'; key: string };
+
+/** 서버 400을 보일 절: detail에 실린 칸 이름으로 고른다(서버 활동 API "오류"의 detail) */
+export type ErrorSection = 'stages' | 'schedules' | 'groups';
+
+function errorSectionOf(error: unknown): ErrorSection | null {
+  if (!(error instanceof ApiError) || error.status !== 400 || !error.detail)
+    return null;
+  const detail = error.detail;
+  if (/\bstage|selectionStages/.test(detail)) return 'stages';
+  if (/scheduleGroups|schedules/.test(detail)) return 'schedules';
+  if (/trackGroups/.test(detail)) return 'groups';
+  return null;
+}
 
 const COORD = /^-?\d+(\.\d+)?$/;
 const INT = /^\d+$/;
@@ -79,6 +100,7 @@ function problemsOf(draft: Draft) {
   const schedules: DraftSchedule[] = [
     ...draft.schedules,
     ...tracks.flatMap((t) => t.schedules),
+    ...draft.scheduleGroups.flatMap((g) => g.schedules),
   ];
   const dated = schedules.filter((s) => !s.undated);
   if (schedules.some((s) => s.title.trim() === ''))
@@ -121,12 +143,7 @@ function problemsOf(draft: Draft) {
     problems.push(
       '묶음끼리, 같은 묶음의 항목끼리 이름이 겹치지 않게 해 주세요',
     );
-  // 여러 항목을 붙인 일정그룹은 저장된 항목을 가리킨다(빼면 서버 400). 이 화면은 그 그룹을 고치지 않으니 항목을 빼지 못하게 알린다
-  const trackIds = new Set(tracks.map((t) => t.id));
-  if (
-    draft.scheduleGroups.some((g) => g.trackIds.some((id) => !trackIds.has(id)))
-  )
-    problems.push('여러 항목을 붙인 일정그룹에 든 항목은 뺄 수 없어요');
+  problems.push(...scheduleRuleProblems(draft));
   if (draft.joinMode !== 'EXTERNAL') {
     const capacity = draft.capacity.trim();
     const min = draft.minParticipants.trim();
@@ -148,12 +165,18 @@ type Edit = (mutate: (draft: Draft) => void) => void;
 const tracksOf = (d: Draft) => d.groups.flatMap((g) => g.tracks);
 const findTrack = (d: Draft, key: string): DraftTrack | undefined =>
   tracksOf(d).find((t) => t.key === key);
-/** 일정 key가 든 목록(기본 일정이거나 그 일정을 가진 항목의 일정) */
+/** 일정 key가 든 목록(기본 일정, 그 일정을 가진 항목의 일정이나 일정그룹의 일정) */
 const listOf = (d: Draft, key: string): DraftSchedule[] | undefined =>
-  d.schedules.some((s) => s.key === key)
-    ? d.schedules
-    : tracksOf(d).find((t) => t.schedules.some((s) => s.key === key))
-        ?.schedules;
+  [
+    d.schedules,
+    ...tracksOf(d).map((t) => t.schedules),
+    ...d.scheduleGroups.map((g) => g.schedules),
+  ].find((list) => list.some((s) => s.key === key));
+const findScheduleGroup = (
+  d: Draft,
+  key: string,
+): DraftScheduleGroup | undefined =>
+  d.scheduleGroups.find((g) => g.key === key);
 
 /**
  * 활동 만들기 · 고치기 폼의 상태와 저장. editing을 주면 고치기(전체 바꾸기), 아니면 programId 프로그램에 만들기.
@@ -196,12 +219,20 @@ export function useActivityForm({
       toast(editing ? '활동을 고쳤어요' : '활동을 만들었어요');
       if (editing) {
         setDraft(toDraft(activity));
-        // 지금 보던 항목이 응답에서 새 key(서버 id)를 받으면 그 항목을 계속 보인다
+        // 지금 보던 항목 · 일정그룹이 응답에서 새 key(서버 id)를 받으면 그것을 계속 보인다
         if (view.kind === 'track') {
           const index = tracksOf(draft).findIndex((t) => t.key === view.key);
           const track = activity.trackGroups.flatMap((g) => g.tracks)[index];
           setView(
             track?.id ? { kind: 'track', key: track.id } : { kind: 'base' },
+          );
+        } else if (view.kind === 'group') {
+          const index = draft.scheduleGroups.findIndex(
+            (g) => g.key === view.key,
+          );
+          const group = activity.scheduleGroups?.[index];
+          setView(
+            group?.id ? { kind: 'group', key: group.id } : { kind: 'base' },
           );
         }
       } else onCreated(activity);
@@ -212,6 +243,8 @@ export function useActivityForm({
   const valid = problems.length === 0;
   const viewTrack =
     view.kind === 'track' ? findTrack(draft, view.key) : undefined;
+  const viewGroup =
+    view.kind === 'group' ? findScheduleGroup(draft, view.key) : undefined;
 
   return {
     editing: Boolean(editing),
@@ -221,12 +254,15 @@ export function useActivityForm({
     conflicts: conflicts(draft),
     valid,
     save,
+    /** 서버 400을 함께 보일 절(칸 옆 안내) */
+    errorSection: save.isError ? errorSectionOf(save.error) : null,
     submit: () => {
       if (valid && !save.isPending) save.mutate();
     },
-    /** 일정 편집기의 보기. 보던 항목을 지웠으면 기본으로 */
-    view: viewTrack ? view : ({ kind: 'base' } as ScheduleView),
+    /** 일정 편집기의 보기. 보던 항목 · 일정그룹을 지웠으면 기본으로 */
+    view: viewTrack || viewGroup ? view : ({ kind: 'base' } as ScheduleView),
     viewTrack,
+    viewGroup,
     setView,
     schedules: {
       /** 지금 보기(기본 · 항목)에 일정 더하기 */
@@ -234,7 +270,9 @@ export function useActivityForm({
         const schedule = newSchedule(phase);
         edit((d) => {
           const track = viewTrack && findTrack(d, viewTrack.key);
+          const group = viewGroup && findScheduleGroup(d, viewGroup.key);
           if (track) track.schedules.push({ ...schedule, replaces: null });
+          else if (group) group.schedules.push(schedule);
           else d.schedules.push(schedule);
         });
         return schedule.key;
@@ -286,6 +324,18 @@ export function useActivityForm({
         });
         return next;
       },
+      /** 가리키는 선발 단계 · 역할 고르기. 역할을 아직 고르지 않았으면 진행으로 둔다 */
+      setStage: (key: string, stage: { key?: string; role?: StageRole }) =>
+        edit((d) => {
+          const schedule = listOf(d, key)?.find((s) => s.key === key);
+          if (!schedule) return;
+          const stageKey = stage.key ?? schedule.stage?.key;
+          if (!stageKey) return;
+          schedule.stage = {
+            key: stageKey,
+            role: stage.role ?? schedule.stage?.role ?? 'STEP',
+          };
+        }),
       /** 선발 과정 일정에 상태 선택지 더하기(10개까지) */
       addOption: (key: string) => {
         const schedule = listOf(draft, key)?.find((s) => s.key === key);
@@ -298,6 +348,72 @@ export function useActivityForm({
         });
         return option.key;
       },
+    },
+    stages: {
+      add: () => {
+        if (draft.stages.length >= STAGE_MAX) return null;
+        const stage = { key: newKey(), name: '' };
+        edit((d) => void d.stages.push(stage));
+        return stage.key;
+      },
+      rename: (key: string, name: string) =>
+        edit((d) => {
+          const stage = d.stages.find((s) => s.key === key);
+          if (stage) stage.name = name;
+        }),
+      move: (key: string, dir: -1 | 1) =>
+        edit((d) =>
+          move(
+            d.stages,
+            d.stages.findIndex((s) => s.key === key),
+            dir,
+          ),
+        ),
+      /** 단계 빼기. 그것을 가리키던 일정은 단계를 다시 골라야 한다(가리키지 않는 것으로 둔다) */
+      remove: (key: string) => {
+        const next = neighborKey(
+          draft.stages,
+          draft.stages.findIndex((s) => s.key === key),
+        );
+        edit((d) => {
+          d.stages = d.stages.filter((s) => s.key !== key);
+          for (const list of [
+            d.schedules,
+            ...tracksOf(d).map((t) => t.schedules),
+            ...d.scheduleGroups.map((g) => g.schedules),
+          ])
+            for (const schedule of list)
+              if (schedule.stage?.key === key) schedule.stage = null;
+        });
+        return next;
+      },
+    },
+    scheduleGroups: {
+      /** 일정그룹 더하기: 항목은 그 그룹 보기에서 붙인다 */
+      add: () => {
+        const group: DraftScheduleGroup = {
+          key: newKey(),
+          trackKeys: [],
+          schedules: [],
+        };
+        edit((d) => void d.scheduleGroups.push(group));
+        setView({ kind: 'group', key: group.key });
+        return group.key;
+      },
+      toggleTrack: (groupKey: string, trackKey: string, on: boolean) =>
+        edit((d) => {
+          const group = findScheduleGroup(d, groupKey);
+          if (!group) return;
+          group.trackKeys = group.trackKeys.filter((k) => k !== trackKey);
+          if (on) group.trackKeys.push(trackKey);
+          // 붙인 항목은 묶음 순서, 묶음 안에서는 항목 순서로 둔다(서버 응답과 같은 순서)
+          const order = tracksOf(d).map((t) => t.key);
+          group.trackKeys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+        }),
+      remove: (groupKey: string) =>
+        edit((d) => {
+          d.scheduleGroups = d.scheduleGroups.filter((g) => g.key !== groupKey);
+        }),
     },
     groups: {
       add: () => {

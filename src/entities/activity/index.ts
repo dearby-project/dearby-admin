@@ -18,7 +18,9 @@ export {
   PHASE_LABELS,
   RECRUITMENT_STATUS_LABELS,
   repeatSummary,
+  STAGE_ROLE_LABELS,
   STATUS_KIND_LABELS,
+  TRACK_GROUP_MODE_LABELS,
   TRACK_ICON_LABELS,
 } from './lib/labels';
 export type {
