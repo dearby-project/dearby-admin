@@ -74,7 +74,7 @@ npm run dev                   # http://localhost:3001
 src/
   app/        Next 경로만(레이아웃 · 페이지 · 공급자 · 로그인 BFF). 운영자 화면은 (admin) 묶음 아래
   views/      화면(FSD의 pages 계층, Next의 pages와 겹치지 않게 views)
-  views/      categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-editor · discord-callback
+  views/      categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-editor · timetable-editor · discord-callback
   widgets/    admin-shell: 왼쪽 메뉴와 내용 칸
   features/   auth: 로그인 버튼 · 디스코드 콜백 · 운영자 판정(AdminGate) · 로그아웃,
               edit-category: 분류(직무 · 직급) 만들기 · 고치기 시트와 지우기,
@@ -84,14 +84,16 @@ src/
               edit-program: 프로그램 만들기 · 고치기 시트(여는 조직 검색 · 종류 · 태그 · 커버 · 로고 · 소개 세 칸),
               manage-program: 프로그램 숨기기 · 숨김 풀기 · 지우기,
               edit-activity: 활동 편집기(기본값 · 참여 방식 · 일정 · 구분과 덮어쓰기 · 충돌 경고),
-              manage-activity: 활동 모집 닫기 · 다시 열기 · 지우기
+              manage-activity: 활동 모집 닫기 · 다시 열기 · 지우기,
+              edit-timetable: 시간표 편집기(기본 보기 · 섹션별 항목 · 대상 트랙 · 겹침 검사)
   entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me),
               category: 직무 · 직급 나무 API(종류를 받는 한 벌) · 펼치기 · 순서, organization: 목록(이름 검색 · 갈래 조건) · 하위 목록 · 나무의 가지(하위 조직 이어 받기) · 미확인 목록 · 상위 조직 · 합칠 대상 검색 · 상세 · 쓰기 · 로고 업로드 API,
               organization-rank: 종류 기본값 · 직급을 붙인 조직(개요) · 조직에서 쓸 직급 조회 · 붙이기 · 떼기 API,
               program: 목록 · 상세 · 쓰기 · 숨기기 · 태그 사전 · 커버 · 로고 업로드 API, 썸네일(프로그램 로고, 없으면 OrganizationLogo),
-              activity: 전체 목록(운영자용 조건) · 프로그램별 목록 · 상세 · 쓰기 · 닫기 API, 기간 표기
+              activity: 전체 목록(운영자용 조건) · 프로그램별 목록 · 상세 · 쓰기 · 닫기 API, 기간 표기,
+              timetable: 활동의 시간표 조회 · 통째로 바꾸기 API
   shared/     api: fetch 감싼 함수 · 오류 문장, lib: PKCE · GIS · 화면 모드,
-              ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 불러오기
+              ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 불러오기 · 편집기 틀(묶음 카드 · 줄 버튼 · 초점 옮기기)
 ```
 
 - 웹에서 가져온 것(같은 방식이어야 해서): 로그인 BFF(`src/app/api/auth`), `entities/session`(세션 · refresh · `authorizedFetch`), 애플 · 구글 버튼과 디스코드 PKCE 흐름(`features/auth`의 `AppleButton` · `GoogleButton` · `lib/apple-id` · `model/discord` · `model/errors`, 구글은 One Tap을 뺀 판), `shared/lib`의 `pkce` · `gis`(로그인 부분만) · `use-is-dark`, `shared/ui`의 `LoadingRegion` · `LoadError`, `ConfirmDialog` 모양. 설정 파일과 `package-lock.json`도 웹 것입니다.
@@ -208,6 +210,21 @@ src/
 - 닫기 · 다시 열기: 확인 대화상자로 묻고 `PUT` · `DELETE /v1/activities/{id}/closed`. 닫으면 모집 기간과 관계없이 모집 끝입니다.
 - 지우기: 확인 대화상자(빨강 채움). 담은 사람이 있으면 409 `HAS_PARTICIPATIONS` "담은 사람이 있어 지울 수 없어요. 모집을 닫아 주세요"입니다. 편집 화면에서 지우면 프로그램 상세로 돌아갑니다.
 - 안내: 409 `ACTIVITY_NAME_TAKEN` · `SCHEDULE_IN_USE` · `STATUS_OPTION_IN_USE` · `HAS_APPLICATIONS`는 풀어 쓰고, 그 밖의 400은 서버 안내(칸 이름이 실린다)를 그대로 보입니다.
+- 저장하지 않고 화면을 떠나도 묻지 않습니다.
+
+## 시간표
+
+`/programs/{id}/activities/{activityId}/timetable`(활동 편집 화면 머리의 "시간표 편집", 만들기 화면에는 없다). 서버 [시간표 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/timetable.md)의 `GET` · `PUT /v1/activities/{id}/timetable`을 씁니다(`entities/timetable`, `features/edit-timetable`, `views/timetable-editor`). 계약은 product/02-states-policies.md "일정과 시간표"입니다.
+
+- 화면은 활동 편집기와 같은 전체 화면 틀(묶음 카드 · 아래에 붙은 저장 줄)입니다. 활동(일정 · 트랙)과 시간표를 함께 받은 뒤 그립니다. 조회는 공개 API지만 토큰을 붙여 불러 접속 링크가 모두 실립니다.
+- 기본 보기: 목록 · 격자(`view`). 트랙이 없으면 방문자 화면은 격자 대신 목록이라고 알립니다.
+- 섹션: 활동 전체(활동 기간, `scheduleId` 없음)가 먼저, 이어서 항목이 있는 일정(받은 시간표의 순서), 그다음은 "다른 일정에 시간표 넣기"로 고른 일정입니다. 일정은 기본 일정 · 구분 항목의 일정 · 일정그룹의 일정 모두이고(저장된 일정만), 섹션 머리에 그 전체 시간(반복 일정이면 첫 회차, 글자 날짜면 그 글자)을 보입니다.
+- 항목 한 줄: 종류(항목 · 쉬는 시간) · 제목 · 시작 · 끝("1일째 · 11월 16일 (월)"과 `TimePicker`, 서버의 `{day, time}`: 전체 시간의 시작 날짜가 0일째) · 위로 · 아래로 · 복제 · 빼기, 대상 트랙(구분마다 여럿, 비우면 공통 항목), "자세히"(소개 · 장소 이름 · 주소 · 좌표 · 온라인과 접속 링크 · 태그 · 표시 이름 · 추천 대상 · 원문 링크 · 발표자 · 파트 · 딸린 곳). 접은 줄에는 채운 칸을 요약합니다. 골라 담기 구분의 트랙을 고른 일반 항목에는 "골라 담기" 배지(서버 `pickable`과 같은 규칙)가 붙습니다. 쉬는 시간은 제목과 시각만 보냅니다(다른 칸은 초안에 남아 항목으로 되돌리면 다시 간다).
+- 여러 항목 넣기: 섹션의 "항목" · "쉬는 시간"(또는 아래의 "아래에 … 추가")은 그 섹션 마지막 항목이 끝나는 때에 시작하는 한 시간짜리 줄을 끝에 더하고 그 줄로 초점을 옮깁니다. 복제는 id 없이 바로 아래에 둡니다(담은 기록은 옮겨 가지 않는다). 서버는 섹션 안을 시작 순으로 늘어놓고 시작이 같으면 보낸 순서라, 위아래 옮기기는 같은 시각의 순서를 정합니다. 저장하면 응답으로 다시 만들어 시작 순이 됩니다.
+- 태그: 쉼표로 나눠 5개까지(하나 20자), 시간표에 이미 쓴 태그는 눌러 붙입니다(서버에 활동의 태그 목록이 없다).
+- 저장 전 검사(서버 400과 같은 규칙, 저장을 막고 그 항목 아래에 보인다): 제목, 시각, 끝이 시작보다 뒤, 같은 섹션에서 대상(`trackIds`, 순서 무시)이 똑같은 항목끼리의 겹침(쉬는 시간은 대상이 없다), 전체 시간의 시작과 끝을 모두 알 때 그 밖, https 링크, 태그 · 글자 수, 발표자 이름 · 파트 제목, 좌표 짝.
+- 저장 본문: 전체 바꾸기라 섹션 순서대로 모든 항목을 보내고, 받은 항목은 `id`를 그대로 실어 그 항목과 담은 기록을 남깁니다. 받은 시간표를 고치지 않고 저장하면 받은 `sections[].items`에 섹션의 `scheduleId`를 붙인 것과 같은 본문입니다(응답 전용 `pickable` · `online` · `startAt` · `picked`, 장소의 `short` · `regionCode`는 보내지 않는다). 받은 항목을 빼면 저장 줄에 "뺀 항목 n개가 지워지고, 그 항목을 담은 기록도 함께 지워져요"를 보입니다(막지는 않는다).
+- 서버 400은 저장 줄과 함께, `detail`에 `items[n]`이 있으면 보낸 본문의 n번째 항목 아래에, 없으면 "기본 보기" 절 안에 보입니다.
 - 저장하지 않고 화면을 떠나도 묻지 않습니다.
 
 ## 배포 전에 할 일
