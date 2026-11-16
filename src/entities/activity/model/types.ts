@@ -45,6 +45,20 @@ export type ScheduleRepeat = {
   skipDates: string[];
 };
 
+/** 선발 일정이 그 단계에서 맡는 역할: 진행 일시(시험 날 · 면접 기간)나 발표 예정일 */
+export type StageRole = 'STEP' | 'ANNOUNCEMENT';
+
+/** 선발 일정이 가리키는 선발 단계(서버 활동 API "선발 단계"). index는 같은 본문 selectionStages의 자리(0부터) */
+export type ScheduleStage = {
+  /** 응답만. 요청에 넣어도 서버가 읽지 않는다 */
+  id?: string;
+  index: number;
+  role: StageRole;
+};
+
+/** 선발 단계의 순서와 이름. 날짜는 없고 선발 일정이 stage로 가리킨다 */
+export type SelectionStage = { id?: string; name: string };
+
 /** 일정. from과 dateLabel 가운데 꼭 하나만 있다 */
 export type Schedule = {
   id?: string;
@@ -59,9 +73,14 @@ export type Schedule = {
   repeat: ScheduleRepeat | null;
   /** 응답만: 펼친 가까운 회차. 요청에는 싣지 않는다 */
   occurrences?: { from: DateTime; to?: DateTime | null }[] | null;
+  /** 선발 단계를 적은 활동의 선발 일정이 가리키는 단계. 그 밖에는 null. #248 전 서버는 싣지 않는다 */
+  stage?: ScheduleStage | null;
 };
 
-/** 항목 일정: replaces는 대신하는 기본 일정의 자리(같은 본문 schedules, 0부터), null이면 더하는 일정 */
+/**
+ * 항목 일정: replaces는 대신하는 기본 일정의 자리(같은 본문 schedules, 0부터), null이면 더하는 일정.
+ * #248 뒤 서버는 늘 null을 주고 null이 아닌 값을 400으로 막는다(일정은 더하기만 한다)
+ */
 export type TrackSchedule = Schedule & {
   replaces: number | null;
   /** 응답만 */
@@ -86,12 +105,25 @@ export type TrackGroupLabel =
 export type TrackIcon =
   'FORK' | 'LAYERS' | 'BRIEFCASE' | 'PIN' | 'SCHOOL' | 'BOOK';
 
+/** 참가자의 항목을 정하는 방식(서버 활동 API "구분의 방식"): 골라 담기 · 지원할 때 고름 · 호스트가 배정 */
+export type TrackGroupMode = 'PICK' | 'APPLY' | 'ASSIGN';
+
 export type TrackGroup = {
   id?: string;
   label: TrackGroupLabel;
   name: string;
   icon: TrackIcon | null;
   tracks: Track[];
+  /** #248 전 서버는 싣지 않는다(그때의 뜻은 APPLY). 빼고 보내면 서버가 APPLY로 저장한다 */
+  mode?: TrackGroupMode;
+};
+
+/** 항목을 둘 이상 붙인 일정그룹(서버 활동 API "일정그룹"). 항목이 없으면 활동 schedules, 하나면 그 항목의 overrides.schedules */
+export type ScheduleGroup = {
+  id?: string;
+  /** 이미 저장된 항목의 id, 둘 이상 */
+  trackIds: string[];
+  schedules: Schedule[];
 };
 
 /** 충돌 경고(응답만): 같은 칸을 서로 다른 묶음의 항목이 덮어쓰는 곳 */
@@ -121,6 +153,10 @@ export type Activity = {
   benefits: string[];
   schedules: Schedule[];
   trackGroups: TrackGroup[];
+  /** #248 전 서버는 싣지 않는다(없으면 빈 목록으로 읽는다) */
+  scheduleGroups?: ScheduleGroup[];
+  /** #248 전 서버는 싣지 않는다(없으면 빈 목록으로 읽는다) */
+  selectionStages?: SelectionStage[];
   trackConflicts: TrackConflict[];
   recruitmentStatus: RecruitmentStatus;
   /** 딸린 프로그램(프로그램 응답 그대로). 이 화면은 이름만 쓴다 */
@@ -171,7 +207,10 @@ export type ActivityInput = {
   fee: string | null;
   benefits: string[];
   schedules: Schedule[];
-  trackGroups: TrackGroup[];
+  trackGroups: (TrackGroup & { mode: TrackGroupMode })[];
+  /** 빼면 서버가 지운다(전체 바꾸기). #248 전 서버는 모르는 칸이라 읽지 않는다 */
+  scheduleGroups: ScheduleGroup[];
+  selectionStages: SelectionStage[];
   joinMode: JoinMode;
   capacity: number | null;
   minParticipants: number | null;

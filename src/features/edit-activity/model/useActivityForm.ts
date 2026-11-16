@@ -121,6 +121,12 @@ function problemsOf(draft: Draft) {
     problems.push(
       '묶음끼리, 같은 묶음의 항목끼리 이름이 겹치지 않게 해 주세요',
     );
+  // 여러 항목을 붙인 일정그룹은 저장된 항목을 가리킨다(빼면 서버 400). 이 화면은 그 그룹을 고치지 않으니 항목을 빼지 못하게 알린다
+  const trackIds = new Set(tracks.map((t) => t.id));
+  if (
+    draft.scheduleGroups.some((g) => g.trackIds.some((id) => !trackIds.has(id)))
+  )
+    problems.push('여러 항목을 붙인 일정그룹에 든 항목은 뺄 수 없어요');
   if (draft.joinMode !== 'EXTERNAL') {
     const capacity = draft.capacity.trim();
     const min = draft.minParticipants.trim();

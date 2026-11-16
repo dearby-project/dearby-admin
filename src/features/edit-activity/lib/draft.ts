@@ -8,8 +8,11 @@ import type {
   Schedule,
   SchedulePhase,
   ScheduleRepeat,
+  ScheduleStage,
+  SelectionStage,
   StatusOptionKind,
   TrackGroupLabel,
+  TrackGroupMode,
   TrackIcon,
 } from '@/entities/activity';
 
@@ -50,9 +53,15 @@ export type DraftSchedule = {
   place: Place | null;
   onlineUrl: string | null;
   repeat: ScheduleRepeat | null;
+  /** 가리키는 선발 단계(받은 그대로). 선발 과정 일정일 때만 보낸다 */
+  stage: ScheduleStage | null;
 };
 
-/** 항목 일정: replaces는 대신하는 기본 일정의 key(null이면 기본 일정에 더하는 일정) */
+/**
+ * 항목 일정: replaces는 대신하는 기본 일정의 key(null이면 기본 일정에 더하는 일정).
+ * 이 화면은 고르지 않고 받은 값을 그대로 들고 있다: #248 뒤 서버는 늘 null을 주고(null이 아니면 400),
+ * 그 전 서버에서는 받은 대신하기를 지우지 않으려고 되돌려 보낸다
+ */
 export type DraftTrackSchedule = DraftSchedule & { replaces: string | null };
 
 /** 항목이 덮어쓸 수 있는 칸(일정은 따로) */
@@ -101,7 +110,16 @@ export type DraftGroup = {
   label: TrackGroupLabel;
   name: string;
   icon: TrackIcon | null;
+  mode: TrackGroupMode;
   tracks: DraftTrack[];
+};
+
+/** 항목을 둘 이상 붙인 일정그룹. trackIds는 받은 그대로(이미 저장된 항목의 id) */
+export type DraftScheduleGroup = {
+  key: string;
+  id?: string;
+  trackIds: string[];
+  schedules: DraftSchedule[];
 };
 
 export type Draft = {
@@ -119,6 +137,9 @@ export type Draft = {
   benefits: string;
   schedules: DraftSchedule[];
   groups: DraftGroup[];
+  /** 이 화면이 아직 고치지 않는 칸: 받은 그대로 들고 있다가 저장 때 다시 보낸다(빼면 서버가 지운다) */
+  scheduleGroups: DraftScheduleGroup[];
+  selectionStages: SelectionStage[];
   joinMode: JoinMode;
   capacity: string;
   minParticipants: string;
@@ -177,6 +198,7 @@ const fromSchedule = (schedule: Schedule): DraftSchedule => ({
   place: schedule.place ?? null,
   onlineUrl: schedule.onlineUrl ?? null,
   repeat: schedule.repeat ?? null,
+  stage: schedule.stage ?? null,
 });
 
 export const newSchedule = (phase: SchedulePhase): DraftSchedule => ({
@@ -191,6 +213,7 @@ export const newSchedule = (phase: SchedulePhase): DraftSchedule => ({
   place: null,
   onlineUrl: null,
   repeat: null,
+  stage: null,
 });
 
 /** 상태 선택지 하나 더하기: 통과 · 탈락이 없으면 그것부터(이름도 채운다), 다음은 그 밖 */
@@ -229,6 +252,8 @@ export const newGroup = (): DraftGroup => ({
   label: 'TRACK',
   name: '',
   icon: null,
+  // 새 구분은 방식을 꼭 보낸다(서버 "구분의 방식"). 지금까지처럼 지원할 때 고르는 구분이다
+  mode: 'APPLY',
   tracks: [newTrack()],
 });
 
@@ -246,6 +271,8 @@ export const emptyDraft = (): Draft => ({
   benefits: '',
   schedules: [],
   groups: [],
+  scheduleGroups: [],
+  selectionStages: [],
   joinMode: 'EXTERNAL',
   capacity: '',
   minParticipants: '',
@@ -272,6 +299,8 @@ export function toDraft(activity: Activity): Draft {
       label: group.label,
       name: group.name,
       icon: group.icon,
+      // #248 전 서버는 이 칸이 없고 그때의 구분은 모두 지원할 때 고르는 것이다
+      mode: group.mode ?? 'APPLY',
       tracks: group.tracks.map((track) => {
         const o = track.overrides;
         return {
@@ -308,6 +337,17 @@ export function toDraft(activity: Activity): Draft {
           }),
         };
       }),
+    })),
+    // #248 전 서버는 두 칸이 없다(빈 목록으로 읽는다)
+    scheduleGroups: (activity.scheduleGroups ?? []).map((group) => ({
+      key: group.id ?? newKey(),
+      id: group.id,
+      trackIds: [...group.trackIds],
+      schedules: group.schedules.map(fromSchedule),
+    })),
+    selectionStages: (activity.selectionStages ?? []).map((stage) => ({
+      ...(stage.id && { id: stage.id }),
+      name: stage.name,
     })),
     // 이 화면이 모르는 참여 방식도 받은 값 그대로 둔다(고치기는 전체 바꾸기라 바꾸면 서버 값을 덮어쓴다)
     joinMode: activity.joinMode,
@@ -372,6 +412,11 @@ function toSchedule(schedule: DraftSchedule): Schedule {
       schedule.phase === 'ACTIVITY' && !schedule.undated
         ? schedule.repeat
         : null,
+    // 단계는 선발 과정의 일정만 가리킨다(활동 일정에 보내면 400). 응답의 stage.id는 서버가 읽지 않아 뺀다
+    stage:
+      schedule.phase === 'SELECTION' && schedule.stage
+        ? { index: schedule.stage.index, role: schedule.stage.role }
+        : null,
   };
 }
 
@@ -418,6 +463,7 @@ export function toInput(draft: Draft, programId: string): ActivityInput {
       label: group.label,
       name: group.name.trim(),
       icon: group.icon,
+      mode: group.mode,
       tracks: group.tracks.map((track) => ({
         ...(track.id && { id: track.id }),
         name: track.name.trim(),
@@ -433,7 +479,8 @@ export function toInput(draft: Draft, programId: string): ActivityInput {
           benefits: overrideValue(track.overrides, 'benefits') as
             string[] | null,
           period: overrideValue(track.overrides, 'period') as DateRange | null,
-          // 대신하는 기본 일정은 본문 schedules의 자리로 보낸다(기본 일정을 빼거나 옮기면 자리도 함께 바뀐다)
+          // 받은 대신하기를 본문 schedules의 자리로 되돌려 보낸다(기본 일정을 빼거나 옮기면 자리도 함께 바뀐다).
+          // #248 뒤 서버는 늘 null을 주므로 늘 null이 간다(null이 아니면 400)
           schedules: track.schedules.map((schedule) => ({
             ...toSchedule(schedule),
             replaces:
@@ -444,6 +491,12 @@ export function toInput(draft: Draft, programId: string): ActivityInput {
         },
       })),
     })),
+    scheduleGroups: draft.scheduleGroups.map((group) => ({
+      ...(group.id && { id: group.id }),
+      trackIds: group.trackIds,
+      schedules: group.schedules.map(toSchedule),
+    })),
+    selectionStages: draft.selectionStages,
     joinMode: draft.joinMode,
     capacity: app ? number(draft.capacity) : null,
     minParticipants: app ? number(draft.minParticipants) : null,

@@ -26,7 +26,6 @@ import {
   neighborKey,
   resolvedSchedules,
   type DraftSchedule,
-  type DraftTrackSchedule,
 } from '../lib/draft';
 import { OPTION_MAX, type ActivityForm } from '../model/useActivityForm';
 import { DateTimeInputs, focusRow, RowActions, Section } from './inputs';
@@ -37,7 +36,6 @@ const KINDS = [
   'FAILED',
   'OTHER',
 ] as const satisfies StatusOptionKind[];
-const ADD = '__add__';
 
 /** "12월 1일 (화) 10:00"처럼. 글자 날짜면 그 글자 */
 function when(schedule: DraftSchedule) {
@@ -56,7 +54,7 @@ function when(schedule: DraftSchedule) {
 
 /**
  * 일정 편집기(시안 "어드민 일정 편집기"의 목록 판): 위의 보기 전환(기본 · 항목마다)으로 기본 일정과 항목 일정을 오가며 고친다.
- * 항목 보기에서는 일정마다 대신할 기본 일정(없으면 기본 일정에 더한다)을 고르고, 그 항목을 고르면 보일 일정을 아래에 미리 보인다
+ * 항목 일정은 기본 일정에 더해진다(서버 "일정그룹": 대신하는 일정은 없앴다). 항목 보기에서는 그 항목을 고르면 보일 일정을 아래에 미리 보인다
  */
 export function ScheduleEditor({ form }: { form: ActivityForm }) {
   const { draft, view, viewTrack, schedules } = form;
@@ -141,8 +139,7 @@ export function ScheduleEditor({ form }: { form: ActivityForm }) {
       )}
       {viewTrack && (
         <Text variant="caption" tone="muted" className="px-1">
-          이 항목을 고른 사람에게만 보이는 일정이에요. 기본 일정을 대신하거나
-          기본 일정 뒤에 더해요
+          이 항목을 고른 사람에게만 보이는 일정이에요. 기본 일정에 더해요
         </Text>
       )}
       {list.length === 0 ? (
@@ -156,7 +153,6 @@ export function ScheduleEditor({ form }: { form: ActivityForm }) {
               <ScheduleRow
                 schedule={schedule}
                 index={index}
-                base={viewTrack ? draft.schedules : undefined}
                 last={index === list.length - 1}
                 form={form}
                 onRemove={(back) => {
@@ -171,6 +167,11 @@ export function ScheduleEditor({ form }: { form: ActivityForm }) {
             </li>
           ))}
         </ol>
+      )}
+      {draft.scheduleGroups.length > 0 && (
+        <Text variant="caption" tone="muted" className="px-1">
+          {`여러 항목을 붙인 일정그룹이 ${draft.scheduleGroups.length}개 있어요. 이 화면에서는 고치지 않고 저장할 때 그대로 보내요`}
+        </Text>
       )}
       {viewTrack && (
         <div className="flex flex-col gap-2 rounded-md border border-border px-4 py-3">
@@ -243,19 +244,16 @@ export function ScheduleEditor({ form }: { form: ActivityForm }) {
   );
 }
 
-/** 일정 한 줄: 묶음 · 제목 · 날짜(또는 날짜 미정 글자) · 끝 · 상태 선택지, 항목 일정이면 대신할 기본 일정 */
+/** 일정 한 줄: 묶음 · 제목 · 날짜(또는 날짜 미정 글자) · 끝 · 상태 선택지 */
 function ScheduleRow({
   schedule,
   index,
-  base,
   last,
   form,
   onRemove,
 }: {
   schedule: DraftSchedule;
   index: number;
-  /** 항목 일정이면 기본 일정 목록(대신할 일정 고르기) */
-  base?: DraftSchedule[];
   last: boolean;
   form: ActivityForm;
   onRemove: (button: HTMLElement) => void;
@@ -265,7 +263,6 @@ function ScheduleRow({
     form.schedules.update(key, mutate);
   // 제목이 같거나 비어도 화면 읽기에서 줄이 갈리게 순번을 붙인다
   const name = `${index + 1}번 일정 ${schedule.title.trim()}`.trim();
-  const replaces = (schedule as DraftTrackSchedule).replaces ?? null;
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -310,37 +307,6 @@ function ScheduleRow({
           onRemove={onRemove}
         />
       </div>
-      {base && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Text variant="caption" tone="muted" aria-hidden>
-            대신할 기본 일정
-          </Text>
-          <Select
-            value={replaces ?? ADD}
-            onValueChange={(value) =>
-              update((s) => {
-                (s as DraftTrackSchedule).replaces =
-                  value === ADD ? null : value;
-              })
-            }
-          >
-            <SelectTrigger
-              aria-label={`${name} 대신할 기본 일정`}
-              className="w-64"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ADD}>없음 (기본 일정 뒤에 더하기)</SelectItem>
-              {base.map((item, i) => (
-                <SelectItem key={item.key} value={item.key}>
-                  {`${i + 1}. ${item.title.trim() || '제목 없는 일정'}`}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-body">
           <Switch
