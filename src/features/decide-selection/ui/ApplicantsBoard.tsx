@@ -23,6 +23,7 @@ import {
   markSelection,
   OUTCOME_LABELS,
   participationErrorMessage,
+  useAnnouncementPreview,
   useRefreshParticipants,
   type Participant,
   type SelectionSettings,
@@ -74,7 +75,7 @@ function previewText(preview: AnnouncementPreview) {
 /**
  * 신청자 목록과 선발 결과(서버 "선발 결과 발표", 계약 "결과를 알리는 방식" · "선발 단계"):
  * 결과를 알리는 방식, 단계 보기, 단계에 있는 지원자 여럿에게 통과 · 탈락 표시, 한꺼번에 발표(트랙별로도).
- * 발표 전에 바뀔 사람 수를 화면이 세어(lib/stages) 확인 대화상자에 보인다
+ * 발표 전에 바뀔 사람 수는 서버 미리 보기로 받아(없으면 화면이 lib/stages로 세어) 확인 대화상자에 보인다
  */
 export function ApplicantsBoard({
   activity,
@@ -179,7 +180,15 @@ export function ApplicantsBoard({
     onError,
   });
 
-  const announcePreview =
+  // 한꺼번에 발표의 수: 서버 미리 보기(발표와 같은 함수)를 쓰고, 받기 전 · 옛 서버(404) · 실패면 화면이 센 값.
+  // 남는 사람(표시 없음)은 서버가 세지 않아 늘 화면이 센다
+  const serverPreview = useAnnouncementPreview(
+    activity.id,
+    stageId ?? null,
+    targetIds,
+    batch && stageId !== undefined,
+  );
+  const localPreview =
     stageId !== undefined
       ? previewAnnouncement({
           activity,
@@ -188,17 +197,37 @@ export function ApplicantsBoard({
           trackIds: targetIds,
         })
       : null;
+  const fromServer = batch ? serverPreview.data : undefined;
+  const announcePreview: AnnouncementPreview | null =
+    localPreview && fromServer
+      ? {
+          advanced: fromServer.advanced,
+          confirmed: fromServer.confirmed,
+          rejected: fromServer.rejected,
+          staying: localPreview.staying,
+          approved: fromServer.approvedAfter - fromServer.confirmed,
+          overCapacity: fromServer.overCapacity,
+          capacity: fromServer.capacity,
+        }
+      : localPreview;
   const marked = announcePreview
     ? announcePreview.advanced +
       announcePreview.confirmed +
       announcePreview.rejected
     : 0;
-  const capacityProblem = (preview: AnnouncementPreview) =>
-    activity.capacity !== null &&
-    preview.confirmed > 0 &&
-    preview.approved + preview.confirmed > activity.capacity
-      ? `확정되면 정원 ${activity.capacity}명을 넘어요(지금 확정 ${preview.approved}명). 이대로는 발표되지 않아요`
+  const capacityProblem = (preview: AnnouncementPreview) => {
+    // 서버 미리 보기가 있으면 그 판정(overCapacity)과 정원을 쓴다
+    const capacity =
+      preview.capacity !== undefined ? preview.capacity : activity.capacity;
+    const over =
+      preview.overCapacity ??
+      (capacity !== null &&
+        preview.confirmed > 0 &&
+        preview.approved + preview.confirmed > capacity);
+    return over && capacity !== null
+      ? `확정되면 정원 ${capacity}명을 넘어요(지금 확정 ${preview.approved}명). 이대로는 발표되지 않아요`
       : null;
+  };
 
   // 확인 대화상자의 글
   const dialog = (() => {
@@ -441,6 +470,8 @@ export function ApplicantsBoard({
                     className="aria-disabled:opacity-50"
                     onClick={() => {
                       if (marked === 0) return;
+                      // 그사이 다른 운영자가 표시했을 수 있어 대화상자를 열 때 다시 센다
+                      if (fromServer) void serverPreview.refetch();
                       announce.reset();
                       setPending({ kind: 'announce' });
                     }}

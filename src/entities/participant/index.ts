@@ -3,6 +3,7 @@ export {
   completeAll,
   markSelection,
   setCompletion,
+  useAnnouncementPreview,
   updateParticipantTracks,
   useParticipant,
   useParticipants,
@@ -17,6 +18,7 @@ export {
   RESULT_NOTICE_LABELS,
 } from './lib/labels';
 export type {
+  AnnouncementPreviewResult,
   AnnouncementSummary,
   Answer,
   ApplicantSelection,
