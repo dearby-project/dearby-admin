@@ -1,3 +1,4 @@
+export { Breadcrumbs } from './breadcrumbs';
 export { ConfirmDialog } from './confirm-dialog';
 export { DataCell, DataRow, DataTable } from './data-table';
 export { DetailList } from './detail-list';
@@ -11,6 +12,7 @@ export {
 } from './editor';
 export { LoadError } from './load-error';
 export { LoadingRegion } from './loading-region';
+export { OptionSelect } from './option-select';
 export { PageHeader } from './page-header';
 export { Pager } from './pager';
 export { restoreFocus } from './restore-focus';

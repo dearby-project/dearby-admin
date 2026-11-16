@@ -12,7 +12,7 @@ import {
   type DetailDraft,
   type MedicalChoice,
 } from '../model/detail';
-import { OptionSelect } from './OptionSelect';
+import { OptionSelect } from '@/shared/ui';
 import { RowFields } from './RowFields';
 
 const KINDS = optionsOf(KIND_LABELS);
