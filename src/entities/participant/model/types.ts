@@ -1,0 +1,72 @@
+import type { QuestionKind } from '@/entities/application-form';
+
+/** 신청 상태(서버 참가 기록 API "앱 참여 신청"): 대기 · 승인(확정) · 거절 */
+export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+/** 단계에 해 둔 표시 · 발표 결과 */
+export type StageOutcome = 'PASSED' | 'FAILED';
+
+/** 결과를 알리는 방식: 바로 알림(표시가 곧 발표) · 한꺼번에 발표 */
+export type ResultNotice = 'IMMEDIATE' | 'BATCH';
+
+/** 단계 하나. 단계를 적지 않은 활동은 id · name이 null이다(단계가 하나) */
+export type StageRef = { id: string | null; name: string | null };
+
+/** 신청자의 선발 자리(서버 "선발 결과 발표") */
+export type ApplicantSelection = {
+  /** 대기 중일 때 지금 단계. 대기가 아니면 null */
+  currentStage: StageRef | null;
+  /** 지금 단계에 해 둔 발표 전 표시. 없으면 null */
+  mark: StageOutcome | null;
+  /** 거절됐고 단계 발표로 끝났을 때 그 단계. 바로 결정으로 거절했으면 null */
+  failedStage: StageRef | null;
+};
+
+/** 신청자 목록의 한 줄(GET /v1/activities/{id}/participants) */
+export type Participant = {
+  userId: string;
+  handle: string | null;
+  name: string | null;
+  imageUrl: string | null;
+  approvalStatus: ApprovalStatus;
+  /** ISO 8601 */
+  appliedAt: string;
+  decidedAt: string | null;
+  /** 지금 구분 항목(지원할 때 고른 것과 호스트가 배정한 것 모두, 묶음 순서). V60 전 서버는 싣지 않는다 */
+  trackIds?: string[];
+  /** V60 전 서버는 싣지 않는다 */
+  selection?: ApplicantSelection | null;
+};
+
+export type ParticipantPage = { items: Participant[]; totalCount: number };
+
+/** 지원서 답 하나. 글 질문은 text, 고르는 질문은 choices */
+export type Answer = {
+  questionId: string;
+  kind: QuestionKind;
+  title: string;
+  text: string | null;
+  choices: string[];
+};
+
+/** 신청자 한 사람(GET …/participants/{userId}): 목록의 줄에 답을 더한 것. 답은 질문 순서이고 답하지 않은 질문은 없다 */
+export type ParticipantDetail = Participant & {
+  trackIds: string[];
+  answers: Answer[];
+};
+
+/** 방식과 단계(GET · PUT /v1/activities/{id}/selection) */
+export type SelectionSettings = {
+  resultNotice: ResultNotice;
+  stages: { id: string; name: string }[];
+};
+
+/** 표시 하나. outcome null은 표시 지우기 */
+export type SelectionMark = { userId: string; outcome: StageOutcome | null };
+
+/** 발표 결과(바뀐 사람 수) */
+export type AnnouncementSummary = {
+  advanced: number;
+  confirmed: number;
+  rejected: number;
+};

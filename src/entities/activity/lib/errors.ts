@@ -8,6 +8,8 @@ const MESSAGES: Record<string, string> = {
     '결과를 기록한 사람이 있는 일정은 뺄 수 없어요. 제목 · 날짜만 고쳐 주세요',
   STATUS_OPTION_IN_USE:
     '고른 사람이 있는 상태는 빼거나 종류를 바꿀 수 없어요. 이름만 고쳐 주세요',
+  STAGE_IN_USE:
+    '결과를 정한(표시하거나 발표한) 지원자가 있는 선발 단계는 뺄 수 없어요. 이름만 고쳐 주세요',
   HAS_APPLICATIONS: '지원한 사람이 있어 참여 방식을 바꿀 수 없어요',
 };
 
