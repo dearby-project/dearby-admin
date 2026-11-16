@@ -49,6 +49,14 @@ export function ActivityEditorView({
                       activity.recruitmentStatus,
                     )}
               </Badge>
+              {/* 시간표는 저장된 일정 · 트랙을 쓰므로 활동을 저장한 뒤에 고친다(만들기 화면에는 없다) */}
+              <Button asChild variant="outline">
+                <Link
+                  href={`/programs/${activity.programId}/activities/${activity.id}/timetable`}
+                >
+                  시간표 편집
+                </Link>
+              </Button>
               <CloseActivity
                 activity={activity}
                 trigger={
