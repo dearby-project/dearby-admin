@@ -1,18 +1,19 @@
 import { useId } from 'react';
 import {
-  Button,
   Field,
   FieldGroup,
   FieldLabel,
   Input,
   Text,
   Textarea,
-  TimePicker,
 } from '@dearby/design-system';
-import type { DraftDateTime, DraftPlace, DraftRange } from '../lib/draft';
+import type { DraftPlace, DraftRange } from '../lib/draft';
 
 // 편집기 틀(묶음 카드 · 줄 버튼 · 초점 옮기기 · 절 안 오류)은 시간표 편집기와 함께 쓰려고 shared/ui로 옮겼다
+// 날짜와 시각 한 칸은 과제 시트와 함께 쓰려고 shared/ui로 옮겼다
+import { DateTimeInputs } from '@/shared/ui';
 export {
+  DateTimeInputs,
   focusRow,
   focusSoon,
   RowActions,
@@ -23,62 +24,6 @@ export {
 /** 화면 읽기에만 붙는 칸 이름 앞말(항목 덮어쓰기 칸이 기본값 칸과 같은 이름으로 들리지 않게) */
 const Prefix = ({ text }: { text?: string }) =>
   text ? <span className="sr-only">{`${text} `}</span> : null;
-
-/**
- * 날짜와 시각 한 칸: 날짜(yyyy-MM-dd, 연도가 보이게 브라우저 날짜 칸)와 시각(디자인 시스템 TimePicker).
- * 날짜를 비우면 시각도 비운다(서버는 날짜 없는 시각을 받지 않는다). 시각은 "시각 지우기"로 모름이 된다
- */
-export function DateTimeInputs({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: DraftDateTime;
-  onChange: (value: DraftDateTime) => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Input
-        type="date"
-        aria-label={`${label} 날짜`}
-        value={value.date}
-        min="1000-01-01"
-        max="9999-12-31"
-        onChange={(e) =>
-          onChange(
-            e.target.value === ''
-              ? { date: '', time: '' }
-              : { ...value, date: e.target.value },
-          )
-        }
-        className="h-11 w-auto min-w-40 rounded-md border border-border px-3"
-      />
-      {value.date !== '' && (
-        <>
-          <TimePicker
-            label={`${label} 시각`}
-            value={value.time || undefined}
-            placeholder="시각 모름"
-            onChange={(time) => onChange({ ...value, time })}
-            className="w-32"
-          />
-          {value.time !== '' && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-label={`${label} 시각 지우기`}
-              onClick={() => onChange({ ...value, time: '' })}
-            >
-              시각 지우기
-            </Button>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
 
 /** 기간(시작 · 끝). 한쪽만 알면 한쪽만 넣는다 */
 export function RangeFields({

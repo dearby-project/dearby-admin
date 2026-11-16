@@ -159,8 +159,8 @@ export type Activity = {
   selectionStages?: SelectionStage[];
   trackConflicts: TrackConflict[];
   recruitmentStatus: RecruitmentStatus;
-  /** 딸린 프로그램(프로그램 응답 그대로). 이 화면은 이름만 쓴다 */
-  program: { id: string; name: string };
+  /** 딸린 프로그램(프로그램 응답 그대로). 이 화면은 이름과 종류(이벤트에는 챕터 · 과제가 없다)만 쓴다 */
+  program: { id: string; name: string; mode?: 'PROGRAM' | 'EVENT' };
   joinMode: JoinMode;
   capacity: number | null;
   minParticipants: number | null;

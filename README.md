@@ -74,7 +74,7 @@ npm run dev                   # http://localhost:3001
 src/
   app/        Next 경로만(레이아웃 · 페이지 · 공급자 · 로그인 BFF). 운영자 화면은 (admin) 묶음 아래
   views/      화면(FSD의 pages 계층, Next의 pages와 겹치지 않게 views)
-  views/      categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-editor · timetable-editor · participants · participant-detail · discord-callback
+  views/      categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-editor · timetable-editor · participants · participant-detail · assignments · assignment-submissions · discord-callback
   widgets/    admin-shell: 왼쪽 메뉴와 내용 칸
   features/   auth: 로그인 버튼 · 디스코드 콜백 · 운영자 판정(AdminGate) · 로그아웃,
               edit-category: 분류(직무 · 직급) 만들기 · 고치기 시트와 지우기,
@@ -87,16 +87,18 @@ src/
               manage-activity: 활동 모집 닫기 · 다시 열기 · 지우기,
               edit-timetable: 시간표 편집기(기본 보기 · 섹션별 항목 · 대상 트랙 · 겹침 검사),
               decide-selection: 신청자 목록과 선발 결과(방식 · 단계 보기 · 여럿 표시 · 발표 미리 세기) · 수료,
-              assign-tracks: 신청자의 트랙과 배정 구분 고르기, edit-questions: 지원서 질문 절
+              assign-tracks: 신청자의 트랙과 배정 구분 고르기, edit-questions: 지원서 질문 절,
+              edit-chapters: 챕터 절(이름 · 순서 · 속한 일정, 통째로 저장), edit-assignment: 과제 만들기 · 고치기 시트와 지우기
   entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me),
               category: 직무 · 직급 나무 API(종류를 받는 한 벌) · 펼치기 · 순서, organization: 목록(이름 검색 · 갈래 조건) · 하위 목록 · 나무의 가지(하위 조직 이어 받기) · 미확인 목록 · 상위 조직 · 합칠 대상 검색 · 상세 · 쓰기 · 로고 업로드 API,
               organization-rank: 종류 기본값 · 직급을 붙인 조직(개요) · 조직에서 쓸 직급 조회 · 붙이기 · 떼기 API,
               program: 목록 · 상세 · 쓰기 · 숨기기 · 태그 사전 · 커버 · 로고 업로드 API, 썸네일(프로그램 로고, 없으면 OrganizationLogo),
               activity: 전체 목록(운영자용 조건) · 프로그램별 목록 · 상세 · 쓰기 · 닫기 API, 기간 표기,
               timetable: 활동의 시간표 조회 · 통째로 바꾸기 API,
-              participant: 신청자 목록 · 한 사람 · 트랙 정하기 · 선발 방식 · 표시 · 발표 · 수료 API, application-form: 지원서 질문 조회 · 통째로 바꾸기 API
+              participant: 신청자 목록 · 한 사람 · 트랙 정하기 · 선발 방식 · 표시 · 발표 · 수료 API, application-form: 지원서 질문 조회 · 통째로 바꾸기 API,
+              assignment: 챕터 조회 · 통째로 바꾸기, 과제 목록 · 쓰기, 제출 현황 API와 오류 문장
   shared/     api: fetch 감싼 함수 · 오류 문장, lib: PKCE · GIS · 화면 모드,
-              ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 경로 · 고르기 칸 · 불러오기 · 편집기 틀(묶음 카드 · 줄 버튼 · 초점 옮기기)
+              ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 경로 · 고르기 칸 · 불러오기 · 편집기 틀(묶음 카드 · 줄 버튼 · 초점 옮기기) · 날짜와 시각 칸
 ```
 
 - 웹에서 가져온 것(같은 방식이어야 해서): 로그인 BFF(`src/app/api/auth`), `entities/session`(세션 · refresh · `authorizedFetch`), 애플 · 구글 버튼과 디스코드 PKCE 흐름(`features/auth`의 `AppleButton` · `GoogleButton` · `lib/apple-id` · `model/discord` · `model/errors`, 구글은 One Tap을 뺀 판), `shared/lib`의 `pkce` · `gis`(로그인 부분만) · `use-is-dark`, `shared/ui`의 `LoadingRegion` · `LoadError`, `ConfirmDialog` 모양. 설정 파일과 `package-lock.json`도 웹 것입니다.
@@ -238,6 +240,19 @@ src/
 - 보이는 순서가 지원서의 순서입니다. 받은 질문은 `id`를 실어 고친 것으로 보내고 빼면 서버가 지웁니다.
 - `locked`(신청이 하나라도 있음)면 받은 질문은 요약으로만 보이고 "고칠 수 없음"이며 빼기가 막힙니다. 순서 바꾸기와 새 질문만 되고, 잠긴 질문은 받은 값 그대로 보냅니다. 409 `QUESTIONS_LOCKED`는 풀어 쓰고 질문을 다시 받습니다.
 - 디자인 시스템 `FormQuestionEditor`는 종류가 서버와 다르고(예/아니오 · 프로젝트) 설명 · 선택지 칸이 없어 쓰지 않았습니다.
+
+## 챕터 · 과제
+
+`/programs/{id}/activities/{activityId}/assignments`(활동 편집 화면 머리의 "챕터 · 과제", 이벤트 프로그램에는 없다)와 과제 하나의 제출 현황 `…/assignments/{assignmentId}`. 서버 [챕터와 과제 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/assignment.md)(#257, V62)를 씁니다(`entities/assignment`, `features/edit-chapters` · `edit-assignment`, `views/assignments` · `assignment-submissions`). 계약은 product/02-states-policies.md "챕터와 과제", DECISIONS D-50~D-53(50개까지, 팀 과제 없음, 채점 없음, 낸 것은 호스트만)입니다.
+
+- 챕터 절: 챕터마다 이름(한 줄 50자) · 위로 · 아래로 · 빼기 · "일정 고르기"(펼치면 활동의 저장된 일정 모두: 기본 일정 · 구분 항목의 일정 · 일정그룹의 일정, 반복 일정은 회차가 아니라 일정 하나). 일정은 챕터 하나에만 속해 다른 챕터의 일정을 고르면 옮겨 오고, 그 줄에 "지금 OO에 있어요. 고르면 옮겨요"를 미리 보입니다. "챕터 저장하기"가 `PUT …/chapters`로 통째로 보냅니다(받은 챕터는 `id`, 새 챕터는 `id` 없이, 뺀 챕터는 서버가 지우고 그 일정 · 과제는 챕터 없이 남는다고 저장 줄에 알린다). 기간은 서버가 계산한 `period`를 보이고, 고친 챕터는 "저장하면 다시 계산돼요", 새 챕터는 "저장하면 계산돼요"입니다. 새 챕터의 이름은 "n주차"로 채워 둡니다. 과제 쓰기 뒤 챕터를 다시 받아도(기간 · 과제 수) 저장하지 않은 챕터 고침은 남습니다.
+- 과제 목록(`GET …/assignments`, 운영자는 호스트라 `counts`가 온다): 챕터 순서로 묶고 챕터 없는 과제는 맨 뒤 "챕터 없음"(챕터가 없으면 "모든 과제"), 묶음 안은 서버 순서(마감 순). 줄은 제목(누르면 제출 현황) · 대상 · 열리는 때, 마감(시각을 모르면 서버가 보는 "(23:59)"), 늦은 제출 받음, "대상 n명 · 낸 n명 · 늦게 낸 n명", 고치기 · 지우기. 묶음마다 "과제" 버튼이 그 챕터를 고른 만들기 시트를 엽니다. 바깥 신청 링크 활동은 과제 절 대신 안내만 보입니다(서버 409 `NOT_APP_JOIN`, 챕터는 둔다).
+- 과제 시트(만들기 · 고치기, 통째로 바꾸기라 늘 모든 칸을 보낸다): 제목(100자) · 설명(5000자) · 제출 방법(500자) · 마감(필수, 날짜와 시각) · 열리는 때(선택) · 늦은 제출 받기 · 챕터(저장된 챕터만) · 대상 트랙(지원할 때 고름 · 호스트가 배정 구분만 구분마다 여럿, 골라 담기 구분은 서버가 400이라 두지 않는다, 비우면 모두). 마감이 열리는 때보다 앞서거나 제목 · 마감이 비면 저장 전에 그 칸 아래에서 막습니다.
+- 알림: 만들기는 늘, 고치기는 마감(날짜 · 시각 칸)이 받은 값과 다를 때 서버가 대상 참가자에게 `ASSIGNMENT_POSTED`(`CREATED` · `DUE_CHANGED`)를 보냅니다. 그래서 저장 버튼 위에 "만들면 … 알림이 바로 가요" · "마감을 바꿨어요. 저장하면 대상 참가자 n명에게 … 알림이 가고, 마감 하루 전 알림도 다시 가요"를 보이고 버튼 글도 "만들고 알리기" · "저장하고 알리기"로 바뀝니다. 마감을 바꾸지 않은 고치기는 "저장하기"입니다.
+- 오류: 400은 detail 끝의 칸 이름(`title` · `description` · `howToSubmit` · `opensAt` · `dueAt` · `chapterId` · `trackIds` · `assignments`, 챕터는 `chapters` · `chapters.name` · `chapters.scheduleIds` · `chapters[n].id`)을 풀어 그 칸 아래와 저장 줄에 보입니다. 챕터 400은 서버가 어느 챕터인지 알리지 않아 절 아래에만 보입니다. 409 `NOT_PROGRAM` · `NOT_APP_JOIN`과 404 `ASSIGNMENT_NOT_FOUND`는 풀어 쓰고, 없는 챕터 · 일정 · 과제면 목록(과 활동)을 다시 받습니다.
+- 지우기: 확인 대화상자(빨강 채움)가 "참가자가 낸 것 n개도 함께 지워져요"를 함께 묻습니다.
+- 제출 현황(`GET /v1/assignments/{id}/submissions`): 과제 한 건 API가 없어 과제 목록에서 찾아 요약(마감 · 열리는 때 · 챕터 · 대상 트랙 · 수 · 제출 방법 · 설명)을 보이고, 상태(전체 · 안 냄 · 냄 · 늦게 냄 · 놓침, 수와 함께)로 거릅니다. 줄은 이름(지원자 상세 링크) · 핸들 · 트랙, 상태, 낸 시각(서울), 낸 링크(https만 새 탭 링크, 그 밖은 글자로) · 메모. 머리에 고치기 · 지우기(지우면 과제 화면으로).
+- 서버에 없어 두지 않은 것: 챕터 복제, "주마다 챕터 만들기"(반복 규칙과 함께 만드는 화면), 과제 한 건 조회. 점수 · 의견은 계약상 없습니다.
 
 ## 시간표
 

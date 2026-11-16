@@ -58,6 +58,16 @@ export function ActivityEditorView({
                   시간표 편집
                 </Link>
               </Button>
+              {/* 챕터 · 과제는 프로그램에만 있다(이벤트는 서버가 409 NOT_PROGRAM) */}
+              {activity.program.mode !== 'EVENT' && (
+                <Button asChild variant="outline">
+                  <Link
+                    href={`/programs/${activity.programId}/activities/${activity.id}/assignments`}
+                  >
+                    챕터 · 과제
+                  </Link>
+                </Button>
+              )}
               {/* 앱에서 받은 신청만 있다(바깥 신청 링크 활동은 신청자가 없다) */}
               {activity.joinMode !== 'EXTERNAL' && (
                 <Button asChild variant="outline">

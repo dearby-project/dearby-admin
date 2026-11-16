@@ -11,6 +11,7 @@ export {
 } from './api/activity';
 export { activityErrorMessage } from './lib/errors';
 export { formatRange } from './lib/format';
+export { scheduleEntries, type ScheduleEntry } from './lib/schedules';
 export { trackInfo, trackNames, type TrackInfo } from './lib/tracks';
 export {
   GROUP_LABEL_LABELS,
