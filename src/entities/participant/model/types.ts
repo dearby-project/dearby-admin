@@ -36,6 +36,8 @@ export type Participant = {
   trackIds?: string[];
   /** V60 전 서버는 싣지 않는다 */
   selection?: ApplicantSelection | null;
+  /** 호스트가 수료를 표시한 시각(ISO 8601). 없으면 null. V61 전 서버는 싣지 않는다 */
+  completedAt?: string | null;
 };
 
 export type ParticipantPage = { items: Participant[]; totalCount: number };

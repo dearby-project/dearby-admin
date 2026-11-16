@@ -86,7 +86,7 @@ src/
               edit-activity: 활동 편집기(기본값 · 참여 방식 · 일정 · 구분과 덮어쓰기 · 충돌 경고),
               manage-activity: 활동 모집 닫기 · 다시 열기 · 지우기,
               edit-timetable: 시간표 편집기(기본 보기 · 섹션별 항목 · 대상 트랙 · 겹침 검사),
-              decide-selection: 신청자 목록과 선발 결과(방식 · 단계 보기 · 여럿 표시 · 발표 미리 세기),
+              decide-selection: 신청자 목록과 선발 결과(방식 · 단계 보기 · 여럿 표시 · 발표 미리 세기) · 수료,
               assign-tracks: 신청자의 트랙과 배정 구분 고르기, edit-questions: 지원서 질문 절
   entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me),
               category: 직무 · 직급 나무 API(종류를 받는 한 벌) · 펼치기 · 순서, organization: 목록(이름 검색 · 갈래 조건) · 하위 목록 · 나무의 가지(하위 조직 이어 받기) · 미확인 목록 · 상위 조직 · 합칠 대상 검색 · 상세 · 쓰기 · 로고 업로드 API,
@@ -94,7 +94,7 @@ src/
               program: 목록 · 상세 · 쓰기 · 숨기기 · 태그 사전 · 커버 · 로고 업로드 API, 썸네일(프로그램 로고, 없으면 OrganizationLogo),
               activity: 전체 목록(운영자용 조건) · 프로그램별 목록 · 상세 · 쓰기 · 닫기 API, 기간 표기,
               timetable: 활동의 시간표 조회 · 통째로 바꾸기 API,
-              participant: 신청자 목록 · 한 사람 · 트랙 정하기 · 선발 방식 · 표시 · 발표 API, application-form: 지원서 질문 조회 · 통째로 바꾸기 API
+              participant: 신청자 목록 · 한 사람 · 트랙 정하기 · 선발 방식 · 표시 · 발표 · 수료 API, application-form: 지원서 질문 조회 · 통째로 바꾸기 API
   shared/     api: fetch 감싼 함수 · 오류 문장, lib: PKCE · GIS · 화면 모드,
               ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 경로 · 고르기 칸 · 불러오기 · 편집기 틀(묶음 카드 · 줄 버튼 · 초점 옮기기)
 ```
@@ -227,6 +227,7 @@ src/
 - 409 `NOT_AT_STAGE`(그사이 다른 운영자가 발표함)와 400 · 404면 목록을 다시 받습니다.
 - 지원자 상세: 핸들 · 상태 · 지금 단계 · 표시 · 탈락 단계 · 신청 · 결정 시각, 지원서 답(질문 순서, 고른 것은 배지, 링크는 새 탭), 트랙.
 - 트랙 배정(`PUT …/participants/{userId}/tracks`): 구분마다 지금 항목을 보이고, 방식이 호스트가 배정(`ASSIGN`)인 구분만 고릅니다("배정 안 함"으로 비운다). 서버가 통째로 바꾸기라 받은 `trackIds`에서 배정 구분의 항목만 바꾸고 나머지(지원할 때 고른 항목)는 받은 그대로 보냅니다.
+- 수료(서버 "수료", #256): 목록의 "수료" 칸에서 확정된 사람마다 "수료 표시 · 수료 지우기"(`PUT` · `DELETE …/participants/{userId}/completion`)와 표시한 시각을 보입니다. 화면 머리의 "확정 전원 수료"(`POST …/completions`, `userIds` 없이)는 확정된 사람 가운데 아직 수료가 아닌 수를 먼저 묻습니다. 409 `NOT_CONFIRMED` · `PROGRAM_NOT_STARTED` · `NOT_PROGRAM`(이벤트)은 풀어 쓰고, 지원자 상세에는 수료 시각 줄이 있습니다. 수료는 알림을 보내지 않습니다.
 - 승인 · 거절 바로 결정(`PUT …/approval`)과 안내 보내기 · 호스트 메모는 이번 범위가 아닙니다.
 
 ## 지원서 질문

@@ -44,6 +44,7 @@ import {
   previewAnnouncement,
   type AnnouncementPreview,
 } from '../lib/stages';
+import { CompleteAllButton, CompletionCell } from './Completion';
 import { ResultNoticeField } from './ResultNoticeField';
 
 const ALL = 'all';
@@ -298,9 +299,19 @@ export function ApplicantsBoard({
             <Text variant="body" tone="muted" tabular>
               {`${participants.length}명 · 대기 ${counts.PENDING} · 확정 ${counts.APPROVED}${
                 activity.capacity !== null ? `/${activity.capacity}` : ''
-              } · 거절 ${counts.REJECTED}`}
+              } · 거절 ${counts.REJECTED} · 수료 ${
+                participants.filter((p) => p.completedAt).length
+              }`}
             </Text>
           </Text>
+          {counts.APPROVED > 0 && (
+            <div className="ml-auto">
+              <CompleteAllButton
+                activityId={activity.id}
+                participants={participants}
+              />
+            </div>
+          )}
         </div>
 
         {staged && (
@@ -464,6 +475,7 @@ export function ApplicantsBoard({
               { label: '탈락 단계', className: 'whitespace-nowrap' },
               { label: '트랙' },
               { label: '신청', className: 'whitespace-nowrap' },
+              { label: '수료', className: 'whitespace-nowrap' },
             ]}
           >
             {selectableRows.length > 0 && (
@@ -488,7 +500,7 @@ export function ApplicantsBoard({
                   />
                 </DataCell>
                 <DataCell
-                  colSpan={7}
+                  colSpan={8}
                   className="text-caption text-muted-foreground"
                 >
                   {`고를 수 있는 지원자 ${selectableRows.length}명 모두`}
@@ -585,6 +597,15 @@ export function ApplicantsBoard({
                   </DataCell>
                   <DataCell className="whitespace-nowrap tabular-nums">
                     {formatDateTime(participant.appliedAt)}
+                  </DataCell>
+                  <DataCell className="whitespace-nowrap">
+                    {/* 수료가 바뀌면(한꺼번에 수료 등) 앞서 실패한 안내를 지운다 */}
+                    <CompletionCell
+                      key={participant.completedAt ?? 'none'}
+                      activityId={activity.id}
+                      participant={participant}
+                      name={name}
+                    />
                   </DataCell>
                 </DataRow>
               );

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { authorizedFetch } from '@/entities/session';
 import type {
   AnnouncementSummary,
+  Participant,
   ParticipantDetail,
   ParticipantPage,
   ResultNotice,
@@ -113,3 +114,21 @@ export const announceSelection = (
       body: { stageId, ...(trackIds.length > 0 && { trackIds }) },
     },
   );
+
+/** 수료 표시(true) · 지우기(false). 확정된 사람만(409 NOT_CONFIRMED), 활동 기간이 시작한 뒤만(409 PROGRAM_NOT_STARTED). 200 신청자 */
+export const setCompletion = (
+  activityId: string,
+  userId: string,
+  completed: boolean,
+) =>
+  authorizedFetch<Participant>(
+    `/v1/activities/${activityId}/participants/${userId}/completion`,
+    { method: completed ? 'PUT' : 'DELETE' },
+  );
+
+/** 한꺼번에 수료 표시. userIds를 비우면 확정된 참가자 전원(본문에서 뺀다). 200 바꾼 사람들 */
+export const completeAll = (activityId: string, userIds: string[] = []) =>
+  authorizedFetch<ParticipantPage>(`/v1/activities/${activityId}/completions`, {
+    method: 'POST',
+    body: userIds.length > 0 ? { userIds } : {},
+  });
