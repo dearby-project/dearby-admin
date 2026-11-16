@@ -41,7 +41,9 @@ import {
   Section,
 } from '@/shared/ui';
 import {
+  approvedByTrack,
   atStage,
+  limitedTracks,
   previewAnnouncement,
   type AnnouncementPreview,
 } from '../lib/stages';
@@ -174,7 +176,7 @@ export function ApplicantsBoard({
       await refresh();
       setPending(null);
       toast(
-        `발표했어요: ${previewText({ ...summary, staying: 0, approved: 0 })}`,
+        `발표했어요: ${previewText({ ...summary, staying: 0, approved: 0, tracks: [] })}`,
       );
     },
     onError,
@@ -208,6 +210,8 @@ export function ApplicantsBoard({
           approved: fromServer.approvedAfter - fromServer.confirmed,
           overCapacity: fromServer.overCapacity,
           capacity: fromServer.capacity,
+          // #272 전 서버는 트랙마다의 수를 싣지 않아 화면이 센 값을 쓴다
+          tracks: fromServer.tracks ?? localPreview.tracks,
         }
       : localPreview;
   const marked = announcePreview
@@ -228,6 +232,21 @@ export function ApplicantsBoard({
       ? `확정되면 정원 ${capacity}명을 넘어요(지금 확정 ${preview.approved}명). 이대로는 발표되지 않아요`
       : null;
   };
+  // 트랙별 정원(서버 #272): 이번에 그 트랙으로 확정되는 사람이 있고 발표 뒤 수가 정원을 넘는 트랙
+  const trackCapacityProblem = (preview: AnnouncementPreview) => {
+    const over = preview.tracks.filter((seat) => seat.over);
+    if (over.length === 0) return null;
+    const names = over.map(
+      (seat) =>
+        `${tracks.get(seat.trackId)?.name ?? '트랙'} ${seat.approvedAfter}/${seat.capacity}명`,
+    );
+    return `확정되면 트랙 정원을 넘어요: ${names.join(' · ')}. 이대로는 발표되지 않아요`;
+  };
+  const capacityWarning = (preview: AnnouncementPreview) =>
+    [capacityProblem(preview), trackCapacityProblem(preview)]
+      .filter(Boolean)
+      .join('\n') || null;
+  const trackName = (id: string) => tracks.get(id)?.name;
 
   // 확인 대화상자의 글
   const dialog = (() => {
@@ -247,11 +266,11 @@ export function ApplicantsBoard({
           announcePreview.staying > 0
             ? `표시하지 않은 ${announcePreview.staying}명은 이 단계에 남아요`
             : null,
-          capacityProblem(announcePreview),
           '지원자에게 알림이 가고, 발표한 결과는 바꿀 수 없어요',
         ]
           .filter(Boolean)
           .join('\n'),
+        warning: capacityWarning(announcePreview),
         action: '발표하기',
       };
     }
@@ -269,11 +288,9 @@ export function ApplicantsBoard({
         title: `${chosen.length}명 ${OUTCOME_LABELS[pending.outcome]}`,
         message: [
           `바로 알림이라 표시하면 곧 발표돼요\n${previewText(preview)}`,
-          capacityProblem(preview),
           '지원자에게 알림이 가고, 발표한 결과는 바꿀 수 없어요',
-        ]
-          .filter(Boolean)
-          .join('\n'),
+        ].join('\n'),
+        warning: capacityWarning(preview),
         action: `${OUTCOME_LABELS[pending.outcome]} 발표`,
       };
     }
@@ -289,6 +306,36 @@ export function ApplicantsBoard({
       setPending({ kind: 'mark', outcome });
     }
   };
+
+  // 트랙별 확정 수 / 정원: 정원을 둔 트랙이 하나라도 있는 "지원할 때 고름" 구분만 보인다
+  const approvedTracks = approvedByTrack(participants);
+  const limited = new Set(limitedTracks(activity).map((t) => t.id));
+  const seatGroups = activity.trackGroups.flatMap((group) =>
+    group.id &&
+    (group.mode ?? 'APPLY') === 'APPLY' &&
+    group.tracks.some((t) => t.id && limited.has(t.id))
+      ? [
+          {
+            id: group.id,
+            name: group.name,
+            seats: group.tracks.flatMap((track) => {
+              if (!track.id) return [];
+              const approved = approvedTracks.get(track.id) ?? 0;
+              const capacity = track.capacity ?? null;
+              return [
+                {
+                  id: track.id,
+                  name: track.name,
+                  approved,
+                  capacity,
+                  full: capacity !== null && approved >= capacity,
+                },
+              ];
+            }),
+          },
+        ]
+      : [],
+  );
 
   const counts = {
     PENDING: participants.filter((p) => p.approvalStatus === 'PENDING').length,
@@ -342,6 +389,32 @@ export function ApplicantsBoard({
             </div>
           )}
         </div>
+
+        {seatGroups.length > 0 && (
+          <ul aria-label="트랙별 확정" className="flex flex-col gap-1 px-1">
+            {seatGroups.map((group) => (
+              <li key={group.id}>
+                <Text variant="caption" tone="muted">
+                  {`${group.name}: `}
+                </Text>
+                {group.seats.map((seat, i) => (
+                  <Text
+                    key={seat.id}
+                    variant="caption"
+                    tone={seat.full ? 'destructive' : 'muted'}
+                    tabular
+                  >
+                    {`${i > 0 ? ' · ' : ''}${seat.name} 확정 ${seat.approved}${
+                      seat.capacity !== null
+                        ? `/${seat.capacity}${seat.full ? ' (찼음)' : ''}`
+                        : ' (정원 없음)'
+                    }`}
+                  </Text>
+                ))}
+              </li>
+            ))}
+          </ul>
+        )}
 
         {staged && (
           <ToggleGroup
@@ -416,6 +489,7 @@ export function ApplicantsBoard({
                 {participationErrorMessage(
                   mark.error,
                   '표시하지 못했어요. 다시 시도해 주세요',
+                  trackName,
                 )}
               </Text>
             )}
@@ -479,6 +553,15 @@ export function ApplicantsBoard({
                     발표하기
                   </Button>
                 </div>
+                {marked > 0 && capacityWarning(announcePreview) && (
+                  <Text
+                    variant="caption"
+                    tone="destructive"
+                    className="whitespace-pre-line"
+                  >
+                    {capacityWarning(announcePreview)}
+                  </Text>
+                )}
               </div>
             )}
           </div>
@@ -659,6 +742,8 @@ export function ApplicantsBoard({
               : pending?.kind === 'mark' && mark.mutate(pending.outcome)
           }
           pending={confirming.isPending}
+          warning={dialog.warning}
+          blocked={dialog.warning !== null}
           error={
             confirming.isError
               ? participationErrorMessage(
@@ -666,6 +751,7 @@ export function ApplicantsBoard({
                   pending?.kind === 'announce'
                     ? '발표하지 못했어요. 다시 시도해 주세요'
                     : '표시하지 못했어요. 다시 시도해 주세요',
+                  trackName,
                 )
               : null
           }

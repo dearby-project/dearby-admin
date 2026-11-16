@@ -80,6 +80,18 @@ export type AnnouncementPreviewResult = {
   capacity: number | null;
   /** 발표 뒤 승인된 수(지금 승인된 수 + confirmed) */
   approvedAfter: number;
+  /** 정원을 둔 트랙 가운데 넘는 것이 있다(발표하면 409 TRACK_FULL). 서버 #272 전에는 싣지 않는다 */
+  overTrackCapacity?: boolean;
+  /** 정원을 둔 트랙마다(묶음 · 항목 순서). 서버 #272 전에는 싣지 않는다 */
+  tracks?: TrackSeats[];
+};
+
+/** 발표 미리 보기의 트랙 하나: 정원, 발표 뒤 확정된 수, 이번에 그 트랙으로 확정되는 사람이 있고 정원을 넘는지 */
+export type TrackSeats = {
+  trackId: string;
+  capacity: number;
+  approvedAfter: number;
+  over: boolean;
 };
 
 /** 발표 결과(바뀐 사람 수) */
