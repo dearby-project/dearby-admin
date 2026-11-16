@@ -29,7 +29,9 @@ import {
   type SelectionSettings,
   type StageOutcome,
   type StageRef,
+  type TrackCount,
 } from '@/entities/participant';
+import { sizeRangeText, sizeWarningText, type Team } from '@/entities/team';
 import { ApiError } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib';
 import {
@@ -41,16 +43,21 @@ import {
   Section,
 } from '@/shared/ui';
 import {
-  approvedByTrack,
   atStage,
-  limitedTracks,
+  confirmedByTrack,
   previewAnnouncement,
   type AnnouncementPreview,
 } from '../lib/stages';
 import { CompleteAllButton, CompletionCell } from './Completion';
 import { ResultNoticeField } from './ResultNoticeField';
+import { TeamDecision } from './TeamDecision';
 
 const ALL = 'all';
+
+/** 표의 한 덩이: 개인 신청 한 줄, 또는 팀으로 지원한 신청을 묶은 팀 한 줄(펼치면 팀원) */
+type Entry =
+  | { kind: 'person'; participant: Participant }
+  | { kind: 'team'; teamId: string; members: Participant[] };
 
 type Pending =
   { kind: 'mark'; outcome: StageOutcome | null } | { kind: 'announce' };
@@ -82,11 +89,17 @@ function previewText(preview: AnnouncementPreview) {
 export function ApplicantsBoard({
   activity,
   participants,
+  trackCounts,
+  teams,
   settings,
   detailHref,
 }: {
   activity: Activity;
   participants: Participant[];
+  /** 트랙마다 지금 확정된 수와 정원(신청자 목록의 trackCounts) */
+  trackCounts: TrackCount[];
+  /** 활동의 팀(팀 이름 · 팀장 · 인원). 받기 전이거나 실패면 undefined */
+  teams: Team[] | undefined;
   settings: SelectionSettings;
   detailHref: (userId: string) => string;
 }) {
@@ -106,6 +119,12 @@ export function ApplicantsBoard({
   const tracks = useMemo(() => trackInfo(activity), [activity]);
   const refresh = useRefreshParticipants(activity.id);
   const selectId = useId();
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const confirmed = useMemo(() => confirmedByTrack(trackCounts), [trackCounts]);
+  const teamById = useMemo(
+    () => new Map((teams ?? []).map((team) => [team.id, team])),
+    [teams],
+  );
 
   const rows =
     staged && view !== ALL
@@ -197,6 +216,7 @@ export function ApplicantsBoard({
           participants,
           stageId,
           trackIds: targetIds,
+          confirmed,
         })
       : null;
   const fromServer = batch ? serverPreview.data : undefined;
@@ -283,6 +303,7 @@ export function ApplicantsBoard({
         trackIds: [],
         people: new Set(chosen.map((p) => p.userId)),
         outcome: pending.outcome,
+        confirmed,
       });
       return {
         title: `${chosen.length}명 ${OUTCOME_LABELS[pending.outcome]}`,
@@ -307,35 +328,63 @@ export function ApplicantsBoard({
     }
   };
 
-  // 트랙별 확정 수 / 정원: 정원을 둔 트랙이 하나라도 있는 "지원할 때 고름" 구분만 보인다
-  const approvedTracks = approvedByTrack(participants);
-  const limited = new Set(limitedTracks(activity).map((t) => t.id));
-  const seatGroups = activity.trackGroups.flatMap((group) =>
-    group.id &&
-    (group.mode ?? 'APPLY') === 'APPLY' &&
-    group.tracks.some((t) => t.id && limited.has(t.id))
-      ? [
-          {
-            id: group.id,
-            name: group.name,
-            seats: group.tracks.flatMap((track) => {
-              if (!track.id) return [];
-              const approved = approvedTracks.get(track.id) ?? 0;
-              const capacity = track.capacity ?? null;
-              return [
-                {
-                  id: track.id,
-                  name: track.name,
-                  approved,
-                  capacity,
-                  full: capacity !== null && approved >= capacity,
-                },
-              ];
-            }),
-          },
-        ]
-      : [],
-  );
+  // 트랙별 확정 수 / 정원(서버 trackCounts): 정원을 둔 트랙이 하나라도 있는 "지원할 때 고름" 구분만 보인다
+  const countOf = new Map(trackCounts.map((t) => [t.trackId, t]));
+  const seatGroups = activity.trackGroups.flatMap((group) => {
+    if (!group.id || (group.mode ?? 'APPLY') !== 'APPLY') return [];
+    const seats = group.tracks.flatMap((track) => {
+      const count = track.id ? countOf.get(track.id) : undefined;
+      if (!count) return [];
+      return [
+        {
+          id: count.trackId,
+          name: count.name,
+          approved: count.confirmedCount,
+          capacity: count.capacity,
+          full:
+            count.capacity !== null && count.confirmedCount >= count.capacity,
+        },
+      ];
+    });
+    return seats.some((seat) => seat.capacity !== null)
+      ? [{ id: group.id, name: group.name, seats }]
+      : [];
+  });
+
+  // 팀으로 지원한 신청은 팀 한 덩이로 묶는다(신청 순으로 그 팀의 첫 사람 자리)
+  const entries: Entry[] = [];
+  const teamEntries = new Map<string, Entry & { kind: 'team' }>();
+  for (const participant of rows) {
+    const teamId = participant.teamId;
+    if (!teamId) {
+      entries.push({ kind: 'person', participant });
+      continue;
+    }
+    let entry = teamEntries.get(teamId);
+    if (!entry) {
+      entry = { kind: 'team', teamId, members: [] };
+      teamEntries.set(teamId, entry);
+      entries.push(entry);
+    }
+    entry.members.push(participant);
+  }
+  const teamName = (teamId: string) => teamById.get(teamId)?.name ?? '팀';
+  const toggleTeam = (teamId: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(teamId)) next.delete(teamId);
+      else next.add(teamId);
+      return next;
+    });
+  const setMany = (userIds: string[], on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const id of userIds) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
 
   const counts = {
     PENDING: participants.filter((p) => p.approvalStatus === 'PENDING').length,
@@ -343,6 +392,205 @@ export function ApplicantsBoard({
       .length,
     REJECTED: participants.filter((p) => p.approvalStatus === 'REJECTED')
       .length,
+  };
+
+  const personRow = (participant: Participant, inTeam: boolean) => {
+    const name = participant.name ?? participant.handle ?? '프로필 없음';
+    const selection = participant.selection;
+    // 팀원은 팀 줄에서 함께 고른다(표시는 팀의 대기 중인 팀원 모두에게 붙는다)
+    const canSelect = !inTeam && selectable(participant);
+    const leader =
+      inTeam &&
+      participant.teamId &&
+      teamById.get(participant.teamId)?.leaderId === participant.userId;
+    return (
+      <DataRow key={participant.userId}>
+        <DataCell>
+          {canSelect ? (
+            <Checkbox
+              aria-label={`${name} 고르기`}
+              checked={selected.has(participant.userId)}
+              onCheckedChange={(on) => toggle(participant.userId, on === true)}
+            />
+          ) : (
+            <span className="sr-only">
+              {inTeam ? '팀 줄에서 고름' : '고를 수 없음'}
+            </span>
+          )}
+        </DataCell>
+        <DataCell header className={inTeam ? 'pl-10' : undefined}>
+          <Link
+            href={detailHref(participant.userId)}
+            className="flex items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="flex min-w-0 flex-col">
+              <span className="flex flex-wrap items-center gap-2 break-words">
+                {inTeam && (
+                  <span className="sr-only">{`${teamName(participant.teamId!)} 팀원 `}</span>
+                )}
+                {name}
+                {leader && <Badge variant="mint">팀장</Badge>}
+              </span>
+              {participant.handle && (
+                <Text variant="caption" tone="muted">
+                  {`@${participant.handle}`}
+                </Text>
+              )}
+            </span>
+            <Icon
+              name="chevronRight"
+              size={16}
+              className="ml-auto shrink-0 text-muted-foreground"
+            />
+          </Link>
+        </DataCell>
+        <DataCell className="whitespace-nowrap">
+          <Badge variant={STATUS_VARIANT[participant.approvalStatus]}>
+            {APPROVAL_STATUS_LABELS[participant.approvalStatus]}
+          </Badge>
+        </DataCell>
+        <DataCell className="whitespace-nowrap">
+          {stageName(selection?.currentStage) ?? (
+            <Text variant="body" tone="muted">
+              없음
+            </Text>
+          )}
+        </DataCell>
+        <DataCell className="whitespace-nowrap">
+          {selection?.mark ? (
+            <Badge
+              variant={selection.mark === 'PASSED' ? 'mint' : 'destructive'}
+            >
+              {`${OUTCOME_LABELS[selection.mark]} 표시`}
+            </Badge>
+          ) : (
+            <Text variant="body" tone="muted">
+              없음
+            </Text>
+          )}
+        </DataCell>
+        <DataCell className="whitespace-nowrap">
+          {stageName(selection?.failedStage) ??
+            (participant.approvalStatus === 'REJECTED' ? (
+              <Text variant="body" tone="muted">
+                바로 거절
+              </Text>
+            ) : (
+              <Text variant="body" tone="muted">
+                없음
+              </Text>
+            ))}
+        </DataCell>
+        <DataCell>
+          {trackNames(tracks, participant.trackIds ?? []).join(' · ') || (
+            <Text variant="body" tone="muted">
+              없음
+            </Text>
+          )}
+        </DataCell>
+        <DataCell className="whitespace-nowrap tabular-nums">
+          {formatDateTime(participant.appliedAt)}
+        </DataCell>
+        <DataCell className="whitespace-nowrap">
+          {/* 수료가 바뀌면(한꺼번에 수료 등) 앞서 실패한 안내를 지운다 */}
+          <CompletionCell
+            key={participant.completedAt ?? 'none'}
+            activityId={activity.id}
+            participant={participant}
+            name={name}
+          />
+        </DataCell>
+      </DataRow>
+    );
+  };
+
+  // 팀 한 줄: 고르기(그 단계의 팀원 모두), 펼치기, 팀 이름 · 팀장 · 인원 · 인원 경고, 팀원 상태, 팀 승인 · 거절. 펼치면 팀원 줄
+  const teamRows = (teamId: string, members: Participant[]) => {
+    const team = teamById.get(teamId);
+    const name = teamName(teamId);
+    const open = expanded.has(teamId);
+    const pickable = members.filter(selectable);
+    const picked = pickable.filter((p) => selected.has(p.userId));
+    const all = participants.filter((p) => p.teamId === teamId);
+    const leader = team?.members.find((m) => m.leader);
+    const range = team ? sizeRangeText(team.minMembers, team.maxMembers) : null;
+    const warning = team
+      ? sizeWarningText(team.sizeWarning, team.minMembers, team.maxMembers)
+      : null;
+    const statusText = (['PENDING', 'APPROVED', 'REJECTED'] as const)
+      .flatMap((status) => {
+        const n = all.filter((p) => p.approvalStatus === status).length;
+        return n > 0 ? [`${APPROVAL_STATUS_LABELS[status]} ${n}`] : [];
+      })
+      .join(' · ');
+    return [
+      <DataRow key={`team-${teamId}`}>
+        <DataCell>
+          {pickable.length > 0 ? (
+            <Checkbox
+              aria-label={`${name} 팀 고르기`}
+              checked={
+                picked.length === pickable.length
+                  ? true
+                  : picked.length > 0
+                    ? 'indeterminate'
+                    : false
+              }
+              onCheckedChange={(on) =>
+                setMany(
+                  pickable.map((p) => p.userId),
+                  on === true,
+                )
+              }
+            />
+          ) : (
+            <span className="sr-only">고를 수 없음</span>
+          )}
+        </DataCell>
+        <DataCell header colSpan={8}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={() => toggleTeam(teamId)}
+              className="flex items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Icon
+                name={open ? 'chevronDown' : 'chevronRight'}
+                size={16}
+                className="shrink-0 text-muted-foreground"
+              />
+              <span className="break-words">{name}</span>
+              <span className="sr-only">{`팀원 ${open ? '접기' : '펼치기'}`}</span>
+            </button>
+            <Badge variant="outline">팀</Badge>
+            <Text variant="caption" tone="muted" tabular>
+              {[
+                team ? `팀장 ${leader ? leader.name : '없음'}` : null,
+                `팀원 ${team ? team.members.length : all.length}명${
+                  range ? ` (${range})` : ''
+                }`,
+                statusText,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+            {warning && <Badge variant="destructive">{warning}</Badge>}
+            <div className="ml-auto">
+              <TeamDecision
+                activity={activity}
+                teamId={teamId}
+                teamName={name}
+                members={all}
+                participants={participants}
+                trackCounts={trackCounts}
+              />
+            </div>
+          </div>
+        </DataCell>
+      </DataRow>,
+      ...(open ? members.map((p) => personRow(p, true)) : []),
+    ];
   };
 
   return (
@@ -414,6 +662,14 @@ export function ApplicantsBoard({
               </li>
             ))}
           </ul>
+        )}
+
+        {participants.some((p) => p.teamId) && (
+          <Text variant="caption" tone="muted" className="px-1">
+            팀으로 지원한 신청은 팀 한 줄로 묶여요. 팀원 한 명씩 결정하지 않고
+            팀 줄에서 함께 고르고 승인 · 거절해요. 표시 · 발표도 대기 중인 팀원
+            모두에게 같이 붙어요
+          </Text>
         )}
 
         {staged && (
@@ -621,109 +877,11 @@ export function ApplicantsBoard({
                 </DataCell>
               </DataRow>
             )}
-            {rows.map((participant) => {
-              const name =
-                participant.name ?? participant.handle ?? '프로필 없음';
-              const selection = participant.selection;
-              const canSelect = selectable(participant);
-              return (
-                <DataRow key={participant.userId}>
-                  <DataCell>
-                    {canSelect ? (
-                      <Checkbox
-                        aria-label={`${name} 고르기`}
-                        checked={selected.has(participant.userId)}
-                        onCheckedChange={(on) =>
-                          toggle(participant.userId, on === true)
-                        }
-                      />
-                    ) : (
-                      <span className="sr-only">고를 수 없음</span>
-                    )}
-                  </DataCell>
-                  <DataCell header>
-                    <Link
-                      href={detailHref(participant.userId)}
-                      className="flex items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <span className="flex min-w-0 flex-col">
-                        <span className="break-words">{name}</span>
-                        {participant.handle && (
-                          <Text variant="caption" tone="muted">
-                            {`@${participant.handle}`}
-                          </Text>
-                        )}
-                      </span>
-                      <Icon
-                        name="chevronRight"
-                        size={16}
-                        className="ml-auto shrink-0 text-muted-foreground"
-                      />
-                    </Link>
-                  </DataCell>
-                  <DataCell className="whitespace-nowrap">
-                    <Badge variant={STATUS_VARIANT[participant.approvalStatus]}>
-                      {APPROVAL_STATUS_LABELS[participant.approvalStatus]}
-                    </Badge>
-                  </DataCell>
-                  <DataCell className="whitespace-nowrap">
-                    {stageName(selection?.currentStage) ?? (
-                      <Text variant="body" tone="muted">
-                        없음
-                      </Text>
-                    )}
-                  </DataCell>
-                  <DataCell className="whitespace-nowrap">
-                    {selection?.mark ? (
-                      <Badge
-                        variant={
-                          selection.mark === 'PASSED' ? 'mint' : 'destructive'
-                        }
-                      >
-                        {`${OUTCOME_LABELS[selection.mark]} 표시`}
-                      </Badge>
-                    ) : (
-                      <Text variant="body" tone="muted">
-                        없음
-                      </Text>
-                    )}
-                  </DataCell>
-                  <DataCell className="whitespace-nowrap">
-                    {stageName(selection?.failedStage) ??
-                      (participant.approvalStatus === 'REJECTED' ? (
-                        <Text variant="body" tone="muted">
-                          바로 거절
-                        </Text>
-                      ) : (
-                        <Text variant="body" tone="muted">
-                          없음
-                        </Text>
-                      ))}
-                  </DataCell>
-                  <DataCell>
-                    {trackNames(tracks, participant.trackIds ?? []).join(
-                      ' · ',
-                    ) || (
-                      <Text variant="body" tone="muted">
-                        없음
-                      </Text>
-                    )}
-                  </DataCell>
-                  <DataCell className="whitespace-nowrap tabular-nums">
-                    {formatDateTime(participant.appliedAt)}
-                  </DataCell>
-                  <DataCell className="whitespace-nowrap">
-                    {/* 수료가 바뀌면(한꺼번에 수료 등) 앞서 실패한 안내를 지운다 */}
-                    <CompletionCell
-                      key={participant.completedAt ?? 'none'}
-                      activityId={activity.id}
-                      participant={participant}
-                      name={name}
-                    />
-                  </DataCell>
-                </DataRow>
-              );
-            })}
+            {entries.map((entry) =>
+              entry.kind === 'person'
+                ? personRow(entry.participant, false)
+                : teamRows(entry.teamId, entry.members),
+            )}
           </DataTable>
         )}
       </section>

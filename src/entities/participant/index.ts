@@ -31,5 +31,6 @@ export type {
   SelectionSettings,
   StageOutcome,
   StageRef,
+  TrackCount,
   TrackSeats,
 } from './model/types';
