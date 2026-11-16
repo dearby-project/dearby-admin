@@ -4,6 +4,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly detail?: string,
     readonly code?: string,
+    /** 본문의 그 밖 칸(서버가 더 실은 것, 예: 409 TRACK_FULL의 trackId · trackName) */
+    readonly extra: Record<string, unknown> = {},
   ) {
     super(detail ?? `API ${status}`);
     this.name = 'ApiError';
@@ -32,10 +34,15 @@ export async function apiFetch<T>(
   const response = await fetch(path, init);
   if (!response.ok) {
     const body = (await response.json().catch(() => undefined)) as
-      { detail?: unknown; code?: unknown } | undefined;
+      Record<string, unknown> | undefined;
     const text = (value: unknown) =>
       typeof value === 'string' ? value : undefined;
-    throw new ApiError(response.status, text(body?.detail), text(body?.code));
+    throw new ApiError(
+      response.status,
+      text(body?.detail),
+      text(body?.code),
+      body && typeof body === 'object' ? body : {},
+    );
   }
   return response.status === 204
     ? (undefined as T)

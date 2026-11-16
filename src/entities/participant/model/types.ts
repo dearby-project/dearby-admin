@@ -42,9 +42,24 @@ export type Participant = {
   selection?: ApplicantSelection | null;
   /** 호스트가 수료를 표시한 시각(ISO 8601). 없으면 null. V61 전 서버는 싣지 않는다 */
   completedAt?: string | null;
+  /** 팀으로 지원했으면 그 팀(서버 #275). 개인 신청 · 활동 안에서 든 팀은 null */
+  teamId?: string | null;
 };
 
-export type ParticipantPage = { items: Participant[]; totalCount: number };
+/** 트랙 하나의 지금 확정된 수와 정원(골라 담기가 아닌 구분의 항목마다, 서버 #275) */
+export type TrackCount = {
+  trackId: string;
+  name: string;
+  capacity: number | null;
+  confirmedCount: number;
+};
+
+export type ParticipantPage = {
+  items: Participant[];
+  totalCount: number;
+  /** 신청자 목록에만 있다(표시 · 수료 응답에는 없다) */
+  trackCounts?: TrackCount[];
+};
 
 /** 지원서 답 하나. 글 질문은 text, 고르는 질문은 choices */
 export type Answer = {

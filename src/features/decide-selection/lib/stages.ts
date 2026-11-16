@@ -1,5 +1,9 @@
 import type { Activity } from '@/entities/activity';
-import type { Participant, TrackSeats } from '@/entities/participant';
+import type {
+  Participant,
+  TrackCount,
+  TrackSeats,
+} from '@/entities/participant';
 
 // 서버 Selection.kt "decisionStages"와 같은 규칙을 화면이 센다: 발표 전에 몇 명이 다음 단계로 · 확정 · 탈락되는지 미리 보이려고.
 // 한꺼번에 발표의 수는 서버 미리 보기(#259)를 먼저 쓰고, 이 계산은 그 주소가 없거나 실패할 때와
@@ -100,15 +104,9 @@ export const limitedTracks = (activity: Activity) =>
       ),
     );
 
-/** 트랙마다 지금 확정된 수(목록에는 탈퇴한 사람이 없어 서버가 세는 수와 같다) */
-export function approvedByTrack(participants: Participant[]) {
-  const counts = new Map<string, number>();
-  for (const p of participants)
-    if (p.approvalStatus === 'APPROVED')
-      for (const id of p.trackIds ?? [])
-        counts.set(id, (counts.get(id) ?? 0) + 1);
-  return counts;
-}
+/** 트랙마다 지금 확정된 수(서버 신청자 목록의 trackCounts, #275) */
+export const confirmedByTrack = (trackCounts: TrackCount[]) =>
+  new Map(trackCounts.map((t) => [t.trackId, t.confirmedCount] as const));
 
 /** 그 단계(stageId)에 있는 대기 중인 지원자인지 */
 export const atStage = (participant: Participant, stageId: string | null) =>
@@ -127,9 +125,12 @@ export function previewAnnouncement({
   trackIds,
   people,
   outcome,
+  confirmed,
 }: {
   activity: Activity;
   participants: Participant[];
+  /** 트랙마다 지금 확정된 수(confirmedByTrack) */
+  confirmed: Map<string, number>;
   stageId: string | null;
   trackIds: string[];
   people?: Set<string>;
@@ -162,10 +163,9 @@ export function previewAnnouncement({
       for (const id of mine) confirming.set(id, (confirming.get(id) ?? 0) + 1);
     } else preview.advanced += 1;
   }
-  const approved = approvedByTrack(participants);
   preview.tracks = limitedTracks(activity).map((track) => {
     const coming = confirming.get(track.id) ?? 0;
-    const approvedAfter = (approved.get(track.id) ?? 0) + coming;
+    const approvedAfter = (confirmed.get(track.id) ?? 0) + coming;
     return {
       trackId: track.id,
       capacity: track.capacity,

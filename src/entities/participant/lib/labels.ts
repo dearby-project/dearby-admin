@@ -35,12 +35,15 @@ const MESSAGES: Record<string, string> = {
     '활동 기간이 시작한 뒤에 수료로 표시할 수 있어요. 활동 기간을 확인해 주세요',
   NOT_PROGRAM: '이벤트에는 수료가 없어요. 프로그램 종류를 확인해 주세요',
   NOT_PARTICIPANT: '참가자로 남긴 기록에만 수료를 남길 수 있어요',
+  DECIDE_AS_TEAM:
+    '팀으로 지원한 사람은 팀 단위로 승인 · 거절해요. 신청자 목록의 팀 줄에서 결정해 주세요',
+  TEAM_NOT_APPLIED: '팀으로 지원하지 않은 팀이에요. 목록을 다시 불러왔어요',
   APP_JOIN_ACTIVITY:
     '앱에서 신청받는 활동의 수료는 호스트가 참가자 화면에서 표시해요',
 };
 
 /**
- * trackName을 주면 409 TRACK_FULL의 detail 끝에 실린 트랙 id를 이름으로 바꿔 어느 트랙인지 함께 알린다
+ * 409 TRACK_FULL은 본문의 trackName(없으면 trackId를 활동에서 찾을 수 있게 trackName 함수)으로 어느 트랙인지 함께 알린다
  */
 export function participationErrorMessage(
   error: unknown,
@@ -48,14 +51,16 @@ export function participationErrorMessage(
   trackName?: (trackId: string) => string | undefined,
 ) {
   if (error instanceof ApiError) {
-    if (error.code === 'TRACK_FULL' && trackName && error.detail) {
-      const id = error.detail
-        .trim()
-        .split(/[\s:,]+/)
-        .at(-1);
-      const name = id && trackName(id);
-      if (name)
-        return `정원이 찬 트랙이 있어 아무것도 바꾸지 않았어요: ${name}. 통과 표시를 줄이거나 활동 편집의 구분에서 트랙 정원을 확인해 주세요`;
+    if (error.code === 'TRACK_FULL') {
+      const { trackId, trackName: name } = error.extra;
+      const label =
+        typeof name === 'string'
+          ? name
+          : typeof trackId === 'string'
+            ? trackName?.(trackId)
+            : undefined;
+      if (label)
+        return `${label} 트랙의 정원이 차 아무것도 바꾸지 않았어요. 통과 표시를 줄이거나 활동 편집의 구분에서 트랙 정원을 확인해 주세요`;
     }
     const message = error.code && MESSAGES[error.code];
     if (message) return message;
