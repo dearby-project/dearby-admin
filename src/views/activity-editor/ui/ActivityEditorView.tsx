@@ -6,6 +6,7 @@ import {
   type Activity,
 } from '@/entities/activity';
 import { ActivityEditorForm } from '@/features/edit-activity';
+import { QuestionsSection } from '@/features/edit-questions';
 import { CloseActivity, DeleteActivity } from '@/features/manage-activity';
 import { LoadError, PageHeader } from '@/shared/ui';
 
@@ -57,6 +58,16 @@ export function ActivityEditorView({
                   시간표 편집
                 </Link>
               </Button>
+              {/* 앱에서 받은 신청만 있다(바깥 신청 링크 활동은 신청자가 없다) */}
+              {activity.joinMode !== 'EXTERNAL' && (
+                <Button asChild variant="outline">
+                  <Link
+                    href={`/programs/${activity.programId}/activities/${activity.id}/participants`}
+                  >
+                    참가자
+                  </Link>
+                </Button>
+              )}
               <CloseActivity
                 activity={activity}
                 trigger={
@@ -107,12 +118,18 @@ export function ActivityEditorView({
       {creating ? (
         <ActivityEditorForm programId={programId} onCreated={onCreated} />
       ) : activity ? (
-        <ActivityEditorForm
-          key={activity.id}
-          programId={programId}
-          editing={activity}
-          onCreated={onCreated}
-        />
+        <div className="flex flex-col gap-5">
+          <ActivityEditorForm
+            key={activity.id}
+            programId={programId}
+            editing={activity}
+            onCreated={onCreated}
+          />
+          {/* 지원서 질문은 저장된 참여 방식이 앱 참여일 때만 둔다(서버가 바깥 신청 링크를 409로 막는다). 저장은 따로 한다 */}
+          {activity.joinMode !== 'EXTERNAL' && (
+            <QuestionsSection activityId={activity.id} />
+          )}
+        </div>
       ) : error ? (
         <LoadError message={error} onRetry={onRetry} />
       ) : (

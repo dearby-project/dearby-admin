@@ -74,7 +74,7 @@ npm run dev                   # http://localhost:3001
 src/
   app/        Next 경로만(레이아웃 · 페이지 · 공급자 · 로그인 BFF). 운영자 화면은 (admin) 묶음 아래
   views/      화면(FSD의 pages 계층, Next의 pages와 겹치지 않게 views)
-  views/      categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-editor · timetable-editor · discord-callback
+  views/      categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-editor · timetable-editor · participants · participant-detail · discord-callback
   widgets/    admin-shell: 왼쪽 메뉴와 내용 칸
   features/   auth: 로그인 버튼 · 디스코드 콜백 · 운영자 판정(AdminGate) · 로그아웃,
               edit-category: 분류(직무 · 직급) 만들기 · 고치기 시트와 지우기,
@@ -85,15 +85,18 @@ src/
               manage-program: 프로그램 숨기기 · 숨김 풀기 · 지우기,
               edit-activity: 활동 편집기(기본값 · 참여 방식 · 일정 · 구분과 덮어쓰기 · 충돌 경고),
               manage-activity: 활동 모집 닫기 · 다시 열기 · 지우기,
-              edit-timetable: 시간표 편집기(기본 보기 · 섹션별 항목 · 대상 트랙 · 겹침 검사)
+              edit-timetable: 시간표 편집기(기본 보기 · 섹션별 항목 · 대상 트랙 · 겹침 검사),
+              decide-selection: 신청자 목록과 선발 결과(방식 · 단계 보기 · 여럿 표시 · 발표 미리 세기),
+              assign-tracks: 신청자의 트랙과 배정 구분 고르기, edit-questions: 지원서 질문 절
   entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me),
               category: 직무 · 직급 나무 API(종류를 받는 한 벌) · 펼치기 · 순서, organization: 목록(이름 검색 · 갈래 조건) · 하위 목록 · 나무의 가지(하위 조직 이어 받기) · 미확인 목록 · 상위 조직 · 합칠 대상 검색 · 상세 · 쓰기 · 로고 업로드 API,
               organization-rank: 종류 기본값 · 직급을 붙인 조직(개요) · 조직에서 쓸 직급 조회 · 붙이기 · 떼기 API,
               program: 목록 · 상세 · 쓰기 · 숨기기 · 태그 사전 · 커버 · 로고 업로드 API, 썸네일(프로그램 로고, 없으면 OrganizationLogo),
               activity: 전체 목록(운영자용 조건) · 프로그램별 목록 · 상세 · 쓰기 · 닫기 API, 기간 표기,
-              timetable: 활동의 시간표 조회 · 통째로 바꾸기 API
+              timetable: 활동의 시간표 조회 · 통째로 바꾸기 API,
+              participant: 신청자 목록 · 한 사람 · 트랙 정하기 · 선발 방식 · 표시 · 발표 API, application-form: 지원서 질문 조회 · 통째로 바꾸기 API
   shared/     api: fetch 감싼 함수 · 오류 문장, lib: PKCE · GIS · 화면 모드,
-              ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 불러오기 · 편집기 틀(묶음 카드 · 줄 버튼 · 초점 옮기기)
+              ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 경로 · 고르기 칸 · 불러오기 · 편집기 틀(묶음 카드 · 줄 버튼 · 초점 옮기기)
 ```
 
 - 웹에서 가져온 것(같은 방식이어야 해서): 로그인 BFF(`src/app/api/auth`), `entities/session`(세션 · refresh · `authorizedFetch`), 애플 · 구글 버튼과 디스코드 PKCE 흐름(`features/auth`의 `AppleButton` · `GoogleButton` · `lib/apple-id` · `model/discord` · `model/errors`, 구글은 One Tap을 뺀 판), `shared/lib`의 `pkce` · `gis`(로그인 부분만) · `use-is-dark`, `shared/ui`의 `LoadingRegion` · `LoadError`, `ConfirmDialog` 모양. 설정 파일과 `package-lock.json`도 웹 것입니다.
@@ -209,8 +212,31 @@ src/
 - 저장 본문: 고치기는 전체 바꾸기라 늘 모든 칸을 보내고, 일정 · 선택지 · 묶음 · 항목 · 항목 일정의 id를 그대로 실어 그 행을 남깁니다(빼면 새 행이 되고, 결과를 기록한 사람이 있으면 409 `SCHEDULE_IN_USE`). 항목 일정의 `replaces`는 받은 값을 본문 자리로 다시 세어 보냅니다(#248 뒤 서버는 늘 null을 주므로 늘 null). 여러 항목을 붙인 일정그룹(`scheduleGroups`), 선발 단계(`selectionStages`), 구분의 방식(`mode`), 일정의 `stage`도 늘 보냅니다(빼면 서버가 지우고 `mode`는 `APPLY`가 된다). 일정의 단계는 초안에서 단계의 key로 들고 보낼 때 자리(`index`)로 바꾸므로 단계를 옮기거나 빼도 따라갑니다. 응답 전용인 `stage.id`는 보내지 않습니다. #248 전 서버는 이 칸을 싣지 않아 빈 것으로 읽고, 보내도 모르는 칸이라 읽지 않습니다. 저장하면 응답으로 폼을 다시 만들어 새 행도 id를 받습니다. 만들면 그 활동의 편집 화면으로 갑니다.
 - 닫기 · 다시 열기: 확인 대화상자로 묻고 `PUT` · `DELETE /v1/activities/{id}/closed`. 닫으면 모집 기간과 관계없이 모집 끝입니다.
 - 지우기: 확인 대화상자(빨강 채움). 담은 사람이 있으면 409 `HAS_PARTICIPATIONS` "담은 사람이 있어 지울 수 없어요. 모집을 닫아 주세요"입니다. 편집 화면에서 지우면 프로그램 상세로 돌아갑니다.
-- 안내: 409 `ACTIVITY_NAME_TAKEN` · `SCHEDULE_IN_USE` · `STATUS_OPTION_IN_USE` · `HAS_APPLICATIONS`는 풀어 쓰고, 그 밖의 400은 서버 안내(칸 이름이 실린다)를 그대로 보입니다.
+- 안내: 409 `ACTIVITY_NAME_TAKEN` · `SCHEDULE_IN_USE` · `STATUS_OPTION_IN_USE` · `STAGE_IN_USE`(결과를 정한 지원자가 있는 선발 단계 빼기) · `HAS_APPLICATIONS`는 풀어 쓰고, 그 밖의 400은 서버 안내(칸 이름이 실린다)를 그대로 보입니다.
 - 저장하지 않고 화면을 떠나도 묻지 않습니다.
+
+## 참가자 · 선발 결과
+
+`/programs/{id}/activities/{activityId}/participants`(활동 편집 화면 머리의 "참가자", 앱 참여 활동만)와 지원자 한 사람 `…/participants/{userId}`. 서버 [참가 기록 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/participation.md) "앱 참여 신청" · "호스트가 구분 정하기" · "지원서 질문과 답변" · "선발 결과 발표"를 씁니다(`entities/participant`, `features/decide-selection` · `assign-tracks`, `views/participants` · `participant-detail`). 계약은 product/02-states-policies.md "참여 조건과 선발"입니다.
+
+- 목록: 신청 순으로 모두(서버가 쪽 없이 준다). 칸은 이름(상세 링크) · 상태(대기 · 확정 · 거절) · 지금 단계 · 표시(발표 전) · 탈락 단계(단계 발표로 끝났을 때, 바로 거절이면 "바로 거절") · 트랙 · 신청 시각. 단계를 적지 않은 활동의 단계는 이름이 없어 "선발"로 보입니다.
+- 결과를 알리는 방식(`GET` · `PUT …/selection`): 바로 알림 · 한꺼번에 발표. 고르면 바로 저장합니다.
+- 단계 보기: 선발 단계를 적은 활동은 "전체 · 1 서류 · 2 면접"으로 고르고, 단계를 고르면 그 단계에 있는 대기 중인 지원자만 보이며 체크 칸으로 여럿(맨 위 줄은 모두)을 고릅니다. 단계를 적지 않은 활동은 단계가 하나라 늘 고를 수 있습니다.
+- 표시(`PUT …/selection-marks`): 한꺼번에 발표면 "통과로 표시 · 탈락으로 표시 · 표시 지우기"를 바로 보냅니다(지원자에게 보이지 않는다). 바로 알림이면 표시가 곧 발표라 "통과 발표 · 탈락 발표"가 먼저 확인 대화상자로 바뀔 수를 보입니다.
+- 발표(`POST …/selection-announcements`, 한꺼번에 발표만): 골라 담기가 아닌 구분마다 대상 트랙을 하나 고를 수 있고(비우면 모두), 아래에 "발표하면: 다음 단계로 n명 · 확정 n명 · 탈락 n명 · 표시하지 않은 n명은 남아요"를 늘 보입니다. "발표하기"는 같은 수와 대상을 확인 대화상자로 묻습니다. 서버에 미리 보기 API가 없어 화면이 서버 `decisionStages`와 같은 규칙으로 셉니다(`features/decide-selection/lib/stages.ts`: 그 사람에게 맞는 일정에 없고 다른 일정에는 있는 단계는 건너뛰므로 마지막 단계의 통과는 확정). 확정이 정원(승인된 수 + 이번 확정)을 넘으면 대화상자에 먼저 알리고, 서버 409 `FULL`은 풀어 씁니다. 실제 수는 서버 응답을 토스트로 보입니다.
+- 409 `NOT_AT_STAGE`(그사이 다른 운영자가 발표함)와 400 · 404면 목록을 다시 받습니다.
+- 지원자 상세: 핸들 · 상태 · 지금 단계 · 표시 · 탈락 단계 · 신청 · 결정 시각, 지원서 답(질문 순서, 고른 것은 배지, 링크는 새 탭), 트랙.
+- 트랙 배정(`PUT …/participants/{userId}/tracks`): 구분마다 지금 항목을 보이고, 방식이 호스트가 배정(`ASSIGN`)인 구분만 고릅니다("배정 안 함"으로 비운다). 서버가 통째로 바꾸기라 받은 `trackIds`에서 배정 구분의 항목만 바꾸고 나머지(지원할 때 고른 항목)는 받은 그대로 보냅니다.
+- 승인 · 거절 바로 결정(`PUT …/approval`)과 안내 보내기 · 호스트 메모는 이번 범위가 아닙니다.
+
+## 지원서 질문
+
+활동 편집 화면 아래의 "지원서 질문" 절(저장된 참여 방식이 앱 참여일 때만). 서버 `GET` · `PUT /v1/activities/{id}/questions`를 씁니다(`entities/application-form`, `features/edit-questions`). 활동 저장과 따로 "질문 저장하기"로 저장합니다.
+
+- 질문마다 제목(한 줄 200자) · 설명(1000자) · 종류(짧은 글 · 긴 글 · 하나 고르기 · 여러 개 고르기 · 링크) · 필수 · 선택지(고르는 질문만, 한 줄에 하나 2~20개, 100자, 대소문자 무시 겹침 없음) · 위로 · 아래로 · 빼기. 30개까지. 저장 전에 서버 400과 같은 규칙으로 막습니다.
+- 보이는 순서가 지원서의 순서입니다. 받은 질문은 `id`를 실어 고친 것으로 보내고 빼면 서버가 지웁니다.
+- `locked`(신청이 하나라도 있음)면 받은 질문은 요약으로만 보이고 "고칠 수 없음"이며 빼기가 막힙니다. 순서 바꾸기와 새 질문만 되고, 잠긴 질문은 받은 값 그대로 보냅니다. 409 `QUESTIONS_LOCKED`는 풀어 쓰고 질문을 다시 받습니다.
+- 디자인 시스템 `FormQuestionEditor`는 종류가 서버와 다르고(예/아니오 · 프로젝트) 설명 · 선택지 칸이 없어 쓰지 않았습니다.
 
 ## 시간표
 
