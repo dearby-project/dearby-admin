@@ -183,7 +183,7 @@ const fromRange = (range: DateRange | null): DraftRange => ({
   from: fromDateTime(range?.from ?? null),
   to: fromDateTime(range?.to ?? null),
 });
-const fromPlace = (place: Place | null): DraftPlace => ({
+export const fromPlace = (place: Place | null): DraftPlace => ({
   name: place?.name ?? '',
   address: place?.address ?? '',
   short: place?.short ?? '',
@@ -396,7 +396,7 @@ const toRange = (range: DraftRange): DateRange => ({
 const number = (value: string) =>
   value.trim() === '' ? null : Number(value.trim());
 
-function toPlace(place: DraftPlace): Place | null {
+export function toPlace(place: DraftPlace): Place | null {
   const value = {
     name: text(place.name),
     address: text(place.address),

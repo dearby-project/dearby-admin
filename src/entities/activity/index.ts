@@ -9,6 +9,18 @@ export {
   useProgramActivities,
   useRefreshActivities,
 } from './api/activity';
+export {
+  changeOccurrence,
+  getActivity,
+  getHolidayCandidates,
+  restoreOccurrence,
+  scheduleChangeErrorMessage,
+  setMakeup,
+  splitSchedule,
+  useHolidays,
+  useRefreshHolidays,
+  useUpdateHolidays,
+} from './api/schedule-change';
 export { activityErrorMessage } from './lib/errors';
 export { formatRange } from './lib/format';
 export { scheduleEntries, type ScheduleEntry } from './lib/schedules';
@@ -24,6 +36,7 @@ export {
   STATUS_KIND_LABELS,
   TRACK_GROUP_MODE_LABELS,
   TRACK_ICON_LABELS,
+  WEEKDAY_LABELS,
 } from './lib/labels';
 export type {
   Activity,
@@ -32,7 +45,15 @@ export type {
   ActivitySummary,
   DateRange,
   DateTime,
+  Holiday,
+  HolidayCandidate,
+  HolidayInput,
+  HolidayOverlap,
+  Holidays,
   JoinMode,
+  Occurrence,
+  OccurrenceChange,
+  OccurrenceChangeInput,
   RecruitmentStatus,
   Place,
   Schedule,

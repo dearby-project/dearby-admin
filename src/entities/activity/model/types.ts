@@ -45,6 +45,72 @@ export type ScheduleRepeat = {
   skipDates: string[];
 };
 
+/**
+ * 펼친 회차 하나. "이 일정만" 고친 회차는 changed가 true이고 바꾼 시각이 from · to에,
+ * 바꾼 제목 · 장소 · 접속 링크가 title · place · onlineUrl에 있다(바꾸지 않은 칸은 null이라 일정의 값을 쓴다).
+ * 날짜는 옮기지 않으므로 from.date가 그 회차의 원래 날짜다
+ */
+export type Occurrence = {
+  from: DateTime;
+  to?: DateTime | null;
+  /** #262 전 서버는 싣지 않는다 */
+  changed?: boolean;
+  title?: string | null;
+  place?: Place | null;
+  onlineUrl?: string | null;
+};
+
+/** 회차 하나의 예외(서버 "쉬는 날과 회차 예외"): 원래 날짜, 취소했는지, 바꾼 값(바꾸지 않은 칸은 null). 시각은 HH:mm */
+export type OccurrenceChange = {
+  date: string;
+  cancelled: boolean;
+  title: string | null;
+  fromTime: string | null;
+  toTime: string | null;
+  place: Place | null;
+  onlineUrl: string | null;
+};
+
+/** 회차 하나 고치기 · 취소 본문. 뺀 칸은 일정의 값을 쓴다. cancelled면 다른 칸은 뺀다(400) */
+export type OccurrenceChangeInput = {
+  date: string;
+  cancelled?: boolean;
+  title?: string;
+  fromTime?: string;
+  toTime?: string;
+  place?: Place;
+  onlineUrl?: string;
+};
+
+/** 쉬는 날 하나: 하루면 to가 from과 같다. 이름은 30자까지(없어도 된다) */
+export type Holiday = {
+  id: string;
+  from: string;
+  to: string;
+  name: string | null;
+};
+
+/** 쉬는 날 바꾸기 본문의 한 줄: id를 빼면 새 쉬는 날, to를 빼면 하루 */
+export type HolidayInput = {
+  id?: string;
+  from: string;
+  to?: string;
+  name?: string;
+};
+
+/** 쉬는 날과 겹치는 반복이 아닌 일정(그대로 남는다. 호스트에게 알려 준다) */
+export type HolidayOverlap = {
+  scheduleId: string;
+  title: string;
+  date: string;
+  holidayId: string;
+};
+
+export type Holidays = { holidays: Holiday[]; overlaps: HolidayOverlap[] };
+
+/** 공휴일 후보(저장하지 않는다). 지금 서버는 2026 · 2027년 고정 목록이다 */
+export type HolidayCandidate = { date: string; name: string };
+
 /** 선발 일정이 그 단계에서 맡는 역할: 진행 일시(시험 날 · 면접 기간)나 발표 예정일 */
 export type StageRole = 'STEP' | 'ANNOUNCEMENT';
 
@@ -71,8 +137,12 @@ export type Schedule = {
   place: Place | null;
   onlineUrl: string | null;
   repeat: ScheduleRepeat | null;
-  /** 응답만: 펼친 가까운 회차. 요청에는 싣지 않는다 */
-  occurrences?: { from: DateTime; to?: DateTime | null }[] | null;
+  /** 응답만: 펼친 가까운 회차(오늘부터 92일 안, 쉬는 날 · 취소한 회차는 빠짐). 요청에는 싣지 않는다 */
+  occurrences?: Occurrence[] | null;
+  /** 응답만(#262): 보강 표시. 반복이 아닌 일정에만 붙는다. 활동 본문이 아니라 따로 된 주소로 바꾼다 */
+  makeup?: boolean;
+  /** 응답만(#262): 반복 일정의 "이 일정만" 고치거나 취소한 회차(날짜 순). 따로 된 주소로 바꾼다 */
+  exceptions?: OccurrenceChange[];
   /** 선발 단계를 적은 활동의 선발 일정이 가리키는 단계. 그 밖에는 null. #248 전 서버는 싣지 않는다 */
   stage?: ScheduleStage | null;
 };
