@@ -36,6 +36,7 @@ export function useActivities({
   status,
   programId,
   host,
+  includeEnded = false,
 }: {
   page: number;
   size: number;
@@ -45,6 +46,8 @@ export function useActivities({
   programId: string | null;
   /** 프로그램을 고르면 서버가 보지 않는다 */
   host: ProgramHostFilter;
+  /** 지난 활동 · 지난 기수를 찾을 때: q를 활동 이름에 더해 프로그램(시리즈) 이름에서도 찾는다(서버 발견 API "끝난 활동까지 찾기") */
+  includeEnded?: boolean;
 }) {
   const query = q.trim().slice(0, ACTIVITY_SEARCH_MAX);
   const params = new URLSearchParams({
@@ -54,6 +57,7 @@ export function useActivities({
     includeLinkOnlyPrograms: 'true',
     includeClosed: 'true',
   });
+  if (includeEnded) params.set('includeEnded', 'true');
   if (query) params.set('q', query);
   if (status) params.set('recruitmentStatus', status);
   if (programId) params.set('programId', programId);
@@ -67,6 +71,7 @@ export function useActivities({
       status,
       programId,
       host,
+      includeEnded,
     ],
     queryFn: () =>
       authorizedFetch<ActivitySummaryPage>(`/v1/activities?${params}`),
