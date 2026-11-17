@@ -1,6 +1,7 @@
 export {
   announceSelection,
   completeAll,
+  decideConfirmation,
   markSelection,
   setCompletion,
   useAnnouncementPreview,

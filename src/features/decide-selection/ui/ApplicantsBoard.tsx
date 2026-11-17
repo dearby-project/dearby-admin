@@ -459,6 +459,12 @@ export function ApplicantsBoard({
           <Badge variant={STATUS_VARIANT[participant.approvalStatus]}>
             {APPROVAL_STATUS_LABELS[participant.approvalStatus]}
           </Badge>
+          {/* 지난 활동 추가: 회원이 참여했다고 적어 호스트가 확인한 참가자 */}
+          {participant.confirmationRequest && (
+            <Badge variant="outline" className="ml-1">
+              참여 확인됨
+            </Badge>
+          )}
         </DataCell>
         <DataCell className="whitespace-nowrap">
           {stageName(selection?.currentStage) ?? (
