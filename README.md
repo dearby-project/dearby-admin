@@ -74,7 +74,7 @@ npm run dev                   # http://localhost:3001
 src/
   app/        Next 경로만(레이아웃 · 페이지 · 공급자 · 로그인 BFF). 운영자 화면은 (admin) 묶음 아래
   views/      화면(FSD의 pages 계층, Next의 pages와 겹치지 않게 views)
-  views/      categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-editor · timetable-editor · participants · participant-detail · assignments · assignment-submissions · club-requests · discord-callback
+  views/      categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-editor · timetable-editor · participants · participant-detail · assignments · assignment-submissions · club-requests · past-activity-requests · discord-callback
   widgets/    admin-shell: 왼쪽 메뉴와 내용 칸
   features/   auth: 로그인 버튼 · 디스코드 콜백 · 운영자 판정(AdminGate) · 로그아웃,
               edit-category: 분류(직무 · 직급) 만들기 · 고치기 시트와 지우기,
@@ -91,6 +91,7 @@ src/
               assign-tracks: 신청자의 트랙과 배정 구분 고르기, edit-questions: 지원서 질문 절,
               edit-related-activity: 관련 활동 고르기 · 지우기, toggle-contact-share: 참가자 목록 연락처 공유 켜기,
               decide-club-request: 동아리 등록 요청 승인 · 거절 시트,
+              decide-past-activity-request: 지난 활동 요청 활동에 잇기 · 새 활동으로 만들어 잇기 · 반려 시트,
               edit-chapters: 챕터 절(이름 · 순서 · 속한 일정, 통째로 저장), edit-assignment: 과제 만들기 · 고치기 시트와 지우기
   entities/   session: 로그인 상태 · refresh · 토큰 붙인 호출 · 지금 역할(GET /v1/users/me),
               category: 직무 · 직급 나무 API(종류를 받는 한 벌) · 펼치기 · 순서, organization: 목록(이름 검색 · 갈래 조건) · 하위 목록 · 나무의 가지(하위 조직 이어 받기) · 미확인 목록 · 상위 조직 · 합칠 대상 검색 · 상세 · 쓰기 · 로고 업로드 API,
@@ -117,7 +118,7 @@ src/
 ### 화면 틀
 
 - 넓은 화면 중심입니다(`widgets/admin-shell`). 왼쪽 메뉴(220, 화면 높이에 붙어 있음) · 오른쪽 내용(최대 1200). 768보다 좁으면 메뉴가 위로 올라가 가로로 넘깁니다. 맨 앞에 키보드용 "본문으로 건너뛰기"가 있습니다.
-- 메뉴: 조직 · 프로그램 · 활동 · 분류 · 승인 · 신고 · 문의 · 필터 구성. 화면이 있는 분류(`/categories`, 직무 · 직급 탭) · 조직(`/organizations`) · 프로그램(`/programs`) · 활동(`/activities`) · 승인(`/club-requests`, 동아리 등록 요청) · 신고 · 문의만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
+- 메뉴: 조직 · 프로그램 · 활동 · 분류 · 승인 · 지난 활동 · 신고 · 문의 · 필터 구성. 화면이 있는 분류(`/categories`, 직무 · 직급 탭) · 조직(`/organizations`) · 프로그램(`/programs`) · 활동(`/activities`) · 승인(`/club-requests`, 동아리 등록 요청) · 지난 활동(`/past-activity-requests`) · 신고 · 문의만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
 - 화면마다 맨 위에 `PageHeader`(h1과 화면 액션)를 둡니다. 시트 · 대화상자는 연 버튼(Radix Trigger)으로 초점을 돌리고, 그 버튼이 사라졌으면(지움 · 합침) 화면 제목으로 옮깁니다(`restoreFocus`).
 - 첫 화면(`/`)은 아직 따로 없어 분류로 보냅니다.
 
@@ -335,6 +336,17 @@ src/
 - 결정(대기 요청의 "결정하기" 시트): 요청 내용을 다시 보이고 승인 | 거절을 고릅니다. 승인은 "새 동아리 조직으로 만들기"(`{approved: true}`, 서버가 요청의 대학 아래 확인된 동아리를 만든다)나 "이미 등록된 동아리에 달기"(확인된 `kind: CLUB` 조직을 이름 검색, 처음 검색어는 요청 이름 → `{approved: true, organizationId}`)입니다. 거절은 사유(500자, 선택)를 `{approved: false, reason}`으로 보냅니다. 되돌릴 수 없고 요청한 회원에게 알림은 가지 않습니다(서버가 아직 보내지 않는다).
 - 409 `CLUB_REQUEST_DECIDED`(다른 운영자가 먼저 결정)는 풀어 쓰고 목록을 다시 받습니다. 결정하면 목록을 다시 받아 그 요청이 대기에서 빠집니다.
 - 서버 응답에 요청한 회원이 없어 누가 보냈는지는 보이지 않습니다.
+
+## 지난 활동 요청
+
+`/past-activity-requests`(메뉴 "지난 활동", 이슈 #84). 회원이 "지난 활동 추가"에서 목록에 없는 활동을 적은 요청을 처리합니다. 서버 [참가 기록 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/participation.md) "지난 활동 추가"(#294)의 운영자 주소를 씁니다(`entities/past-activity-request`, `features/decide-past-activity-request`, `views/past-activity-requests`). 계약은 product/05-profile.md "지난 활동 추가"입니다.
+
+- 목록: `GET /v1/past-activity-requests?status=&page=&size=20`(먼저 적은 순 = 대기 순, 탈퇴한 회원의 요청은 서버가 뺀다). 상태 거르기는 대기 · 이어짐 · 반려 · 전체(처음은 대기). 줄은 선택 칸 · 활동 이름 · "조직 · 종류 · 기간 · 수료했다고 적음" · 링크(새 탭) · 요청자(이름 · @핸들, 프로필이 없으면 "프로필 없음") · 요청 시각 · 상태(대기는 "반려" 버튼, 반려는 결정 시각과 사유, 이어짐은 이은 활동 편집기 링크)입니다.
+- 이미 있는 활동에 잇기(`POST …/links {requestIds, activityId}`): 요청을 하나 이상 골라(대기 · 반려, 이어진 것은 고를 수 없다) "활동에 잇기" 시트에서 활동 · 프로그램 이름으로 찾습니다(`GET /v1/activities?includeEnded=true`와 운영자용 조건: 끝난 활동 · 지난 기수까지, 처음 검색어는 첫 요청 이름). 요청마다 그 회원이 "참여했어요"를 누른 것과 같아 수집한 활동이면 참가 확정(요청이 수료면 본인 수료 기록), 호스트가 연 활동이면 호스트에게 참여 확인 요청이 갑니다. 하나라도 걸리면 아무것도 잇지 않고, 409 `PAST_ACTIVITY_LINKED` · `APPLICATION_EXISTS` · `APPLICATION_REJECTED`는 풀어 씁니다.
+- 새 활동으로 만들어 잇기(`POST …/activities`): 고른 요청의 값(첫 요청 기준: 이름 · 종류 · 기간 · 링크 · 조직)으로 미리 채운 시트에서 활동 이름 · 종류 · 시작 · 끝 달(`yyyy-MM`) · 공식 링크를 고치고, "새 프로그램(시리즈)과 함께 만들기"(프로그램 이름 비우면 활동 이름, 여는 조직 검색해 고르기 필수) 또는 "이미 있는 프로그램에 더하기"(프로그램 이름 검색)를 고릅니다. 활동은 바깥 신청으로 만들어집니다. 409 `ACTIVITY_NAME_TAKEN`은 풀어 씁니다.
+- 반려(`PUT …/{id}/rejection {reason}`): 대기 요청만. 사유 500자(선택). 그 회원의 개인 기록으로 남고 서버가 알림을 보냅니다(#295). 409 `PAST_ACTIVITY_DECIDED`면 목록을 다시 받습니다.
+- 결정 뒤 요청 목록과 활동 목록을 다시 받습니다.
+- 참여자 화면(`decide-selection`)의 참여 확인 요청(`confirmationRequest`) 표시는 이번 범위가 아닙니다.
 
 ## 신고 · 문의
 
