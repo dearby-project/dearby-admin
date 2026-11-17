@@ -15,3 +15,16 @@
 [data-sonner-toaster] [data-sonner-toast] > * {
   transition-duration: 0.3s !important;
 }
+
+/*
+ * 모든 글자는 Pretendard(2026-11-17 결정). Tailwind 기본 스타일이 pre · code · kbd · samp를 시스템 고정폭 글꼴로 되돌려 두니
+ * 이 요소를 쓰는 화면이 생겨도 브라우저 기본 글꼴로 그려지지 않게 한다. 폼 컨트롤은 기본 스타일이 글꼴을 물려받게 해 두었다
+ */
+@layer base {
+  pre,
+  code,
+  kbd,
+  samp {
+    @apply font-sans;
+  }
+}
