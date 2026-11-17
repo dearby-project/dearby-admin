@@ -34,9 +34,12 @@ import {
   StatusFilterGroup,
 } from '@/shared/ui';
 
-const COLUMNS = [
-  { label: '대상', className: 'w-[22%] min-w-32' },
-  { label: '사유 · 내용', className: 'min-w-64' },
+const columns = (domain: ReportDomain) => [
+  { label: domain.targetLabel, className: 'w-[22%] min-w-32' },
+  {
+    label: domain.contentLabel ? '메시지 · 사유 · 내용' : '사유 · 내용',
+    className: 'min-w-64',
+  },
   { label: '신고 시각', className: 'w-px whitespace-nowrap' },
   { label: '동작', hidden: true, className: 'w-px' },
 ];
@@ -131,7 +134,7 @@ export function ReportsView({
             </EmptyHeader>
           </Empty>
         ) : (
-          <DataTable caption={`${domain.label} 신고`} columns={COLUMNS}>
+          <DataTable caption={`${domain.label} 신고`} columns={columns(domain)}>
             {data?.items.map((report) => (
               <ReportRow
                 key={report.id}
@@ -160,7 +163,11 @@ function ReportRow({
   onMark: (status: ReviewedStatus) => Promise<unknown>;
   onRefresh: () => Promise<unknown>;
 }) {
-  const url = reportTargetUrl(domain, report.targetDisplayName);
+  const target = domain.splitTarget?.(report.targetDisplayName) ?? {
+    name: report.targetDisplayName,
+    sub: null,
+  };
+  const url = reportTargetUrl(domain, target.name);
   const name = url ? (
     <a
       href={url}
@@ -169,17 +176,48 @@ function ReportRow({
       title="신고할 때의 이름이에요. 지금은 다른 사람이 쓰고 있을 수 있어요"
       className="rounded-sm underline underline-offset-2 hover:decoration-2"
     >
-      {report.targetDisplayName}
+      {target.name}
     </a>
   ) : (
-    report.targetDisplayName
+    target.name
   );
+  const content = domain.contentLabel ? (report.targetContent ?? null) : null;
   return (
     <DataRow>
       <DataCell header className="break-all align-top">
         {name}
+        {target.sub && (
+          <Text
+            variant="caption"
+            tone="muted"
+            className="mt-0.5 block break-words"
+          >
+            {target.sub}
+          </Text>
+        )}
       </DataCell>
       <DataCell className="align-top">
+        {domain.contentLabel && (
+          <figure className="mb-2 flex flex-col gap-1">
+            <Text as="figcaption" variant="caption" tone="muted">
+              {domain.contentLabel}
+            </Text>
+            {content ? (
+              <blockquote className="rounded-md border-l-2 border-border bg-muted px-3 py-2">
+                <Text
+                  variant="body"
+                  className="whitespace-pre-wrap break-words"
+                >
+                  {content}
+                </Text>
+              </blockquote>
+            ) : (
+              <Text variant="body" tone="muted">
+                사본이 없어요
+              </Text>
+            )}
+          </figure>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={report.status === 'PENDING' ? 'mint' : 'outline'}>
             {REASON_LABEL[report.reason]}
