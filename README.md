@@ -111,7 +111,7 @@ src/
 - 계층은 아래로만 참조합니다: shared < entities < features < widgets < views < app. 위 계층을 `@/`로 부르면 Oxlint가 막습니다(`.oxlintrc.json`의 `overrides`).
 - 조각마다 `index.ts`로 바깥에 쓸 것만 내보냅니다.
 - 부품 · 토큰 · 글꼴 · 다크 모드는 디자인 시스템 것을 그대로 씁니다. 디자인 시스템에 없는 것만 `shared/ui`에 최소로 둡니다: 목록 표(`DataTable`, 표 부품이 없다), 상세(`DetailList`), 화면 머리(`PageHeader`). 편집 시트(`EditSheet`)와 확인 대화상자(`ConfirmDialog`)는 디자인 시스템 `Dialog` · `SheetHeader`를 조립한 것이고 웹의 넓은 화면 시트 · 확인 대화상자와 같은 모양입니다.
-- 면과 전환(2026-11-17 사용자 결정): 그림자 · 유리 없이 평평한 면 + 1px 테두리(`bg-card shadow-card` · `bg-control shadow-control`, 값은 테두리 선)는 디자인 시스템 #120이고, 직접 그림자 · `backdrop-blur`를 넣지 않습니다. 화면 이동은 `src/app/(admin)/template.tsx`의 `<ViewTransition>`(브라우저 기본 교차 페이드, 왼쪽 메뉴는 layout이라 움직이지 않음), 시트 · 대화상자는 디자인 시스템 #121입니다. 직접 만든 애니메이션은 없고 동작 줄이기면 끕니다.
+- 면과 전환(2026-11-17 사용자 결정): 그림자 · 유리 없이 평평한 면입니다. 라이트는 흰 페이지 바탕 위에 카드 · 줄 묶음 · 칩이 테두리 없는 옅은 면(`bg-card` `#f4f6f6`)이고 시트 · 팝오버 · 입력 칸은 흰 면 + 테두리(`shadow-float`)이며, 다크는 한 단계 밝은 카드 + 가는 테두리입니다(디자인 시스템 #120 · #123). 직접 그림자 · `backdrop-blur`를 넣지 않습니다. 화면 이동은 `src/app/(admin)/template.tsx`의 `<ViewTransition>`(브라우저 기본 교차 페이드, 왼쪽 메뉴는 layout이라 움직이지 않음), 시트 · 대화상자는 디자인 시스템 #121입니다. 직접 만든 애니메이션은 없고 동작 줄이기면 끕니다.
 - 화면 모드는 시스템 설정만 따릅니다(`shared/lib`의 `ThemeScript` · `ThemeSync`가 문서 루트에 `.dk`를 붙이고 뗀다). 웹의 화면 모드 고르기는 두지 않았습니다.
 
 ### 화면 틀
