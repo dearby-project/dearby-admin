@@ -20,6 +20,7 @@ import { trackInfo, trackNames, type Activity } from '@/entities/activity';
 import {
   announceSelection,
   APPROVAL_STATUS_LABELS,
+  groupTeamId,
   markSelection,
   OUTCOME_LABELS,
   participationErrorMessage,
@@ -31,7 +32,12 @@ import {
   type StageRef,
   type TrackCount,
 } from '@/entities/participant';
-import { sizeRangeText, sizeWarningText, type Team } from '@/entities/team';
+import {
+  sizeRangeText,
+  sizeWarningText,
+  TEAM_ORIGIN_LABELS,
+  type Team,
+} from '@/entities/team';
 import { ApiError } from '@/shared/api';
 import { formatDateTime } from '@/shared/lib';
 import {
@@ -54,7 +60,10 @@ import { TeamDecision } from './TeamDecision';
 
 const ALL = 'all';
 
-/** 표의 한 덩이: 개인 신청 한 줄, 또는 팀으로 지원한 신청을 묶은 팀 한 줄(펼치면 팀원) */
+/**
+ * 표의 한 덩이: 개인 신청 한 줄, 또는 팀 한 줄(펼치면 팀원). 확정된 참가자는 지금 든 팀(currentTeamId),
+ * 선발 중 · 거절된 신청은 팀으로 지원한 묶음(teamId)으로 묶는다(groupTeamId)
+ */
 type Entry =
   | { kind: 'person'; participant: Participant }
   | { kind: 'team'; teamId: string; members: Participant[] };
@@ -351,11 +360,11 @@ export function ApplicantsBoard({
       : [];
   });
 
-  // 팀으로 지원한 신청은 팀 한 덩이로 묶는다(신청 순으로 그 팀의 첫 사람 자리)
+  // 팀 한 덩이로 묶는다(신청 순으로 그 팀의 첫 사람 자리). 확정된 참가자는 지금 든 팀, 선발 중이면 지원한 팀
   const entries: Entry[] = [];
   const teamEntries = new Map<string, Entry & { kind: 'team' }>();
   for (const participant of rows) {
-    const teamId = participant.teamId;
+    const teamId = groupTeamId(participant);
     if (!teamId) {
       entries.push({ kind: 'person', participant });
       continue;
@@ -399,10 +408,10 @@ export function ApplicantsBoard({
     const selection = participant.selection;
     // 팀원은 팀 줄에서 함께 고른다(표시는 팀의 대기 중인 팀원 모두에게 붙는다)
     const canSelect = !inTeam && selectable(participant);
+    const groupId = inTeam ? groupTeamId(participant) : null;
     const leader =
-      inTeam &&
-      participant.teamId &&
-      teamById.get(participant.teamId)?.leaderId === participant.userId;
+      groupId !== null &&
+      teamById.get(groupId)?.leaderId === participant.userId;
     return (
       <DataRow key={participant.userId}>
         <DataCell>
@@ -414,7 +423,9 @@ export function ApplicantsBoard({
             />
           ) : (
             <span className="sr-only">
-              {inTeam ? '팀 줄에서 고름' : '고를 수 없음'}
+              {inTeam && selectable(participant)
+                ? '팀 줄에서 고름'
+                : '고를 수 없음'}
             </span>
           )}
         </DataCell>
@@ -425,8 +436,8 @@ export function ApplicantsBoard({
           >
             <span className="flex min-w-0 flex-col">
               <span className="flex flex-wrap items-center gap-2 break-words">
-                {inTeam && (
-                  <span className="sr-only">{`${teamName(participant.teamId!)} 팀원 `}</span>
+                {groupId !== null && (
+                  <span className="sr-only">{`${teamName(groupId)} 팀원 `}</span>
                 )}
                 {name}
                 {leader && <Badge variant="mint">팀장</Badge>}
@@ -504,14 +515,16 @@ export function ApplicantsBoard({
     );
   };
 
-  // 팀 한 줄: 고르기(그 단계의 팀원 모두), 펼치기, 팀 이름 · 팀장 · 인원 · 인원 경고, 팀원 상태, 팀 승인 · 거절. 펼치면 팀원 줄
+  // 팀 한 줄: 고르기(그 단계의 팀원 모두), 펼치기, 팀 이름 · 꾸린 쪽 · 팀장 · 인원 · 인원 경고, 팀원 상태, 팀 승인 · 거절. 펼치면 팀원 줄.
+  // 팀 승인 · 거절은 그 팀으로 지원한 신청(teamId)에만 가서, 지원한 신청이 없는 팀(활동 안 · 호스트 팀)에는 두지 않는다
   const teamRows = (teamId: string, members: Participant[]) => {
     const team = teamById.get(teamId);
     const name = teamName(teamId);
     const open = expanded.has(teamId);
     const pickable = members.filter(selectable);
     const picked = pickable.filter((p) => selected.has(p.userId));
-    const all = participants.filter((p) => p.teamId === teamId);
+    const all = participants.filter((p) => groupTeamId(p) === teamId);
+    const applied = participants.filter((p) => p.teamId === teamId);
     const leader = team?.members.find((m) => m.leader);
     const range = team ? sizeRangeText(team.minMembers, team.maxMembers) : null;
     const warning = team
@@ -563,7 +576,9 @@ export function ApplicantsBoard({
               <span className="break-words">{name}</span>
               <span className="sr-only">{`팀원 ${open ? '접기' : '펼치기'}`}</span>
             </button>
-            <Badge variant="outline">팀</Badge>
+            <Badge variant="outline">
+              {team ? TEAM_ORIGIN_LABELS[team.origin] : '팀'}
+            </Badge>
             <Text variant="caption" tone="muted" tabular>
               {[
                 team ? `팀장 ${leader ? leader.name : '없음'}` : null,
@@ -576,16 +591,18 @@ export function ApplicantsBoard({
                 .join(' · ')}
             </Text>
             {warning && <Badge variant="destructive">{warning}</Badge>}
-            <div className="ml-auto">
-              <TeamDecision
-                activity={activity}
-                teamId={teamId}
-                teamName={name}
-                members={all}
-                participants={participants}
-                trackCounts={trackCounts}
-              />
-            </div>
+            {applied.length > 0 && (
+              <div className="ml-auto">
+                <TeamDecision
+                  activity={activity}
+                  teamId={teamId}
+                  teamName={name}
+                  members={applied}
+                  participants={participants}
+                  trackCounts={trackCounts}
+                />
+              </div>
+            )}
           </div>
         </DataCell>
       </DataRow>,
@@ -664,11 +681,13 @@ export function ApplicantsBoard({
           </ul>
         )}
 
-        {participants.some((p) => p.teamId) && (
+        {participants.some((p) => groupTeamId(p)) && (
           <Text variant="caption" tone="muted" className="px-1">
-            팀으로 지원한 신청은 팀 한 줄로 묶여요. 팀원 한 명씩 결정하지 않고
-            팀 줄에서 함께 고르고 승인 · 거절해요. 표시 · 발표도 대기 중인 팀원
-            모두에게 같이 붙어요
+            팀은 한 줄로 묶여요. 확정된 참가자는 지금 든 팀(지원한 팀 · 활동
+            안에서 꾸린 팀 · 호스트가 나눈 팀)으로, 선발 중인 신청은 팀으로
+            지원한 팀으로 묶여요. 팀으로 지원한 신청은 팀원 한 명씩 결정하지
+            않고 팀 줄에서 함께 고르고 승인 · 거절해요. 표시 · 발표도 대기 중인
+            팀원 모두에게 같이 붙어요
           </Text>
         )}
 
