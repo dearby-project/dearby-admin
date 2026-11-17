@@ -16,7 +16,7 @@
     "prepare": "[ -e .git ] && git config core.hooksPath .githooks || true"
   },
   "dependencies": {
-    "@dearby/design-system": "github:fixabley/dearby-design-system#da5d926f962de1599e6794556b66355121189ede",
+    "@dearby/design-system": "github:fixabley/dearby-design-system#8d6c1276efe8ec2c31ca1b3b02380d70c6e0a0db",
     "@tanstack/react-query": "5.107.1",
     "next": "^16.4.5",
     "react": "19.3.1",
