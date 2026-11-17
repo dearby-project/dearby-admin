@@ -38,6 +38,10 @@ const MESSAGES: Record<string, string> = {
   DECIDE_AS_TEAM:
     '팀으로 지원한 사람은 팀 단위로 승인 · 거절해요. 신청자 목록의 팀 줄에서 결정해 주세요',
   TEAM_NOT_APPLIED: '팀으로 지원하지 않은 팀이에요. 목록을 다시 불러왔어요',
+  USE_CONFIRMATION_REQUEST:
+    '참여 확인 요청은 확인 · 거절로 정해요. 목록을 다시 불러왔어요',
+  CONFIRMATION_REQUEST_NOT_FOUND:
+    '참여 확인 요청을 찾지 못했어요. 거뒀거나 탈퇴했을 수 있어요',
   APP_JOIN_ACTIVITY:
     '앱에서 신청받는 활동의 수료는 호스트가 참가자 화면에서 표시해요',
 };

@@ -49,6 +49,10 @@ export type Participant = {
   teamId?: string | null;
   /** 지금 든 팀(지원한 팀 · 활동 안에서 꾸린 팀 · 호스트가 나눈 팀). 없으면 null. 서버 #281 전에는 싣지 않는다 */
   currentTeamId?: string | null;
+  /** 회원이 "참여했어요"로 낸 참여 확인 요청인지(지난 활동 추가, 서버 #294 · #296). 확인을 기다리는 요청은 `includeConfirmationRequests=true`로 받아야 온다 */
+  confirmationRequest?: boolean;
+  /** 참여 확인 요청에서 수료했다고 했는지 */
+  requestedCompletion?: boolean;
 };
 
 /** 트랙 하나의 지금 확정된 수와 정원(골라 담기가 아닌 구분의 항목마다, 서버 #275) */

@@ -17,14 +17,26 @@ import type {
 const PARTICIPANTS_KEY = ['participants'] as const;
 const SELECTION_KEY = ['selection'] as const;
 
-/** 신청자 목록(신청 순, 쪽 없음: 정원이 10000까지라 한 번에 준다) */
-export function useParticipants(activityId: string, enabled = true) {
+/**
+ * 신청자 목록(신청 순, 쪽 없음: 정원이 10000까지라 한 번에 준다). 서버는 확인을 기다리는 참여 확인 요청을 기본으로 뺀다(선발 · 승인 대기와 섞지 않게, 서버 #296).
+ * includeConfirmationRequests면 넣어 받는다(참가자 화면이 따로 가른다)
+ */
+export function useParticipants(
+  activityId: string,
+  enabled = true,
+  includeConfirmationRequests = false,
+) {
   return useQuery({
     enabled,
-    queryKey: [...PARTICIPANTS_KEY, activityId, 'list'],
+    queryKey: [
+      ...PARTICIPANTS_KEY,
+      activityId,
+      'list',
+      includeConfirmationRequests,
+    ],
     queryFn: () =>
       authorizedFetch<ParticipantPage>(
-        `/v1/activities/${activityId}/participants`,
+        `/v1/activities/${activityId}/participants${includeConfirmationRequests ? '?includeConfirmationRequests=true' : ''}`,
       ),
   });
 }
@@ -160,3 +172,22 @@ export const completeAll = (activityId: string, userIds: string[] = []) =>
     method: 'POST',
     body: userIds.length > 0 ? { userIds } : {},
   });
+
+/**
+ * 참여 확인 요청 확인 · 거절(`PUT /v1/activities/{id}/confirmation-requests/{userId} {status, completed}`, 서버 "지난 활동 추가"): 확인하면 확정된 참가자가 되고
+ * completed(빼면 요청한 수료 그대로)가 true이고 이벤트가 아니면 호스트 수료 표시가 붙는다. 거절하면 수료 표시를 지운다. 확인 ↔ 거절은 오갈 수 있다.
+ * 참여 확인 요청은 이 주소로만 결정한다(기존 승인 · 거절 · 팀 단위 결정은 409 USE_CONFIRMATION_REQUEST). 200 신청자
+ */
+export const decideConfirmation = (
+  activityId: string,
+  userId: string,
+  status: 'APPROVED' | 'REJECTED',
+  completed?: boolean,
+) =>
+  authorizedFetch<Participant>(
+    `/v1/activities/${activityId}/confirmation-requests/${userId}`,
+    {
+      method: 'PUT',
+      body: { status, ...(completed !== undefined && { completed }) },
+    },
+  );
