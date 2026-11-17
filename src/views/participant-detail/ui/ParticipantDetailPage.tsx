@@ -11,6 +11,11 @@ import {
   type Answer,
   type ParticipantDetail,
 } from '@/entities/participant';
+import {
+  TEAM_ORIGIN_LABELS,
+  useActivityTeams,
+  type Team,
+} from '@/entities/team';
 import { AssignTracks } from '@/features/assign-tracks';
 import { formatDateTime } from '@/shared/lib';
 import {
@@ -25,6 +30,35 @@ import {
 const displayName = (p: ParticipantDetail | undefined) =>
   p ? (p.name ?? p.handle ?? '프로필 없음') : '지원자';
 
+/**
+ * 팀 줄(서버 팀 API "신청자 목록의 팀"): 지금 든 팀(currentTeamId)과 꾸린 쪽 · 팀장 여부, 팀으로 지원한 팀(teamId)이 지금 팀과 다르면 그것도.
+ * 팀 이름은 팀 목록에서 id로 찾고, 받기 전이거나 못 찾으면 "팀"이다. currentTeamId를 싣지 않는 서버(#281 전)면 지원한 팀만 보인다
+ */
+function teamItems(p: ParticipantDetail, teams: Team[] | undefined) {
+  const find = (id: string) => teams?.find((team) => team.id === id);
+  const describe = (id: string) => {
+    const team = find(id);
+    if (!team) return '팀';
+    return [
+      team.name,
+      TEAM_ORIGIN_LABELS[team.origin],
+      team.leaderId === p.userId ? '팀장' : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  };
+  const current =
+    p.currentTeamId !== undefined ? p.currentTeamId : (p.teamId ?? null);
+  const applied = p.teamId ?? null;
+  const items = [{ label: '팀', value: current ? describe(current) : '없음' }];
+  if (applied && applied !== current)
+    items.push({
+      label: '지원한 팀',
+      value: `${find(applied)?.name ?? '팀'} (지금은 이 팀에 없어요)`,
+    });
+  return items;
+}
+
 /** 지원자 한 사람(…/participants/{userId}): 신청 상태와 선발 자리, 지원서 답, 트랙(배정) */
 export function ParticipantDetailPage({
   programId,
@@ -37,6 +71,8 @@ export function ParticipantDetailPage({
 }) {
   const activity = useActivity(activityId);
   const participant = useParticipant(activityId, userId);
+  // 팀 이름 · 꾸린 쪽. 받지 못해도 나머지는 그린다
+  const teams = useActivityTeams(activityId);
   const base = `/programs/${activity.data?.programId ?? programId}/activities/${activityId}`;
   const failed = activity.isError ? activity : participant;
   const p = participant.data;
@@ -93,6 +129,7 @@ export function ParticipantDetailPage({
                       },
                     ]
                   : []),
+                ...teamItems(p, teams.data?.items),
                 { label: '신청', value: formatDateTime(p.appliedAt) },
                 ...(p.decidedAt
                   ? [{ label: '결정', value: formatDateTime(p.decidedAt) }]

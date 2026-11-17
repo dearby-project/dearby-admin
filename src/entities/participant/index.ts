@@ -17,6 +17,7 @@ export {
   participationErrorMessage,
   RESULT_NOTICE_LABELS,
 } from './lib/labels';
+export { groupTeamId } from './lib/team';
 export type {
   AnnouncementPreviewResult,
   AnnouncementSummary,
