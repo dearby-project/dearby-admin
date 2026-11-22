@@ -32,6 +32,7 @@ const NAV: readonly NavItem[] = [
   },
   { label: '프로그램', icon: 'books', href: '/programs' },
   { label: '활동', icon: 'calendar', href: '/activities' },
+  { label: '활동 추가', icon: 'add', href: '/activities/new' },
   { label: '분류', icon: 'hash', href: '/categories' },
   { label: '승인', icon: 'checkmark', href: '/club-requests' },
   { label: '지난 활동', icon: 'flag', href: '/past-activity-requests' },
@@ -50,8 +51,21 @@ const row =
  */
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const current = (item: NavItem) =>
-    item.href !== undefined && pathname.startsWith(item.section ?? item.href);
+  const prefix = (item: NavItem) => item.section ?? item.href;
+  // 여러 줄이 맞으면 가장 긴 주소의 줄만 고른다(/activities/new에서 "활동"과 "활동 추가"가 함께 켜지지 않게)
+  const longest = Math.max(
+    0,
+    ...NAV.map((item) => {
+      const from = prefix(item);
+      return from !== undefined && pathname.startsWith(from) ? from.length : 0;
+    }),
+  );
+  const current = (item: NavItem) => {
+    const from = prefix(item);
+    return (
+      from !== undefined && pathname.startsWith(from) && from.length === longest
+    );
+  };
 
   return (
     <div className="min-h-dvh bg-background text-foreground md:grid md:grid-cols-[220px_minmax(0,1fr)]">

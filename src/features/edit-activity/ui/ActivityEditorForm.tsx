@@ -13,14 +13,26 @@ import { OccurrencesSection } from './OccurrencesSection';
  */
 export function ActivityEditorForm({
   programId,
+  resolveProgramId,
+  blocker,
   editing,
   onCreated,
 }: {
-  programId: string;
+  /** 만들 프로그램. null이면 resolveProgramId가 저장할 때 정한다(한 화면 활동 추가) */
+  programId: string | null;
+  resolveProgramId?: () => Promise<string>;
+  /** 저장을 막는 까닭(시리즈를 아직 정하지 않았을 때 등) */
+  blocker?: string | null;
   editing?: Activity;
   onCreated: (activity: Activity) => void;
 }) {
-  const form = useActivityForm({ programId, editing, onCreated });
+  const form = useActivityForm({
+    programId,
+    resolveProgramId,
+    blocker,
+    editing,
+    onCreated,
+  });
   // 트랙 정원 · 가리기는 저장된 활동에만 있다(따로 된 주소로 저장한다)
   const trackSettings = useTrackSettings(editing);
   return (

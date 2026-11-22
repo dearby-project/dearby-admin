@@ -13,7 +13,19 @@ const MESSAGES: Record<string, string> = {
   HAS_APPLICATIONS: '지원한 사람이 있어 참여 방식을 바꿀 수 없어요',
 };
 
+/**
+ * 활동을 저장하기 전에 먼저 하는 일(한 화면 활동 추가의 새 조직 · 새 시리즈 만들기)이 막혔을 때의 오류.
+ * message가 이미 사용자에게 보일 문장이다(어느 단계에서 왜 막혔는지)
+ */
+export class PrepareError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PrepareError';
+  }
+}
+
 export function activityErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof PrepareError) return error.message;
   if (error instanceof ApiError) {
     const message = error.code && MESSAGES[error.code];
     if (message) return message;

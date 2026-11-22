@@ -4,6 +4,7 @@ import { toast } from '@dearby/design-system';
 import { ApiError } from '@/shared/api';
 import {
   createActivity,
+  PrepareError,
   updateActivity,
   useRefreshActivities,
   type Activity,
@@ -181,15 +182,21 @@ const findScheduleGroup = (
 
 /**
  * 활동 만들기 · 고치기 폼의 상태와 저장. editing을 주면 고치기(전체 바꾸기), 아니면 programId 프로그램에 만들기.
+ * 한 화면 활동 추가는 프로그램을 저장할 때 정한다: programId를 null로 두고 resolveProgramId가 프로그램 id를 돌려준다
+ * (새 조직 · 새 시리즈를 먼저 만들고 id를 준다. 이 안에서 던진 오류는 저장 오류로 보인다). blocker는 저장을 막는 까닭 한 줄이다.
  * 저장하면 응답으로 초안을 다시 만든다: 새로 만든 일정 · 묶음 · 항목이 id를 받아야 다음 고치기에서 그 행이 남는다.
  * 더하기 · 빼기는 다음에 초점을 둘 줄의 key를 돌려준다(초점 옮기기는 화면이 한다)
  */
 export function useActivityForm({
   programId,
+  resolveProgramId,
+  blocker,
   editing,
   onCreated,
 }: {
-  programId: string;
+  programId: string | null;
+  resolveProgramId?: () => Promise<string>;
+  blocker?: string | null;
   editing?: Activity;
   onCreated: (activity: Activity) => void;
 }) {
@@ -201,7 +208,7 @@ export function useActivityForm({
   const [view, setView] = useState<ScheduleView>({ kind: 'base' });
   const refreshActivities = useRefreshActivities();
   const refreshPrograms = useRefreshPrograms();
-  const bodyProgram = editing?.programId ?? programId;
+  const bodyProgram = editing?.programId ?? programId ?? '';
   const dirty =
     JSON.stringify(toInput(draft, bodyProgram)) !==
     JSON.stringify(toInput(baseline, bodyProgram));
@@ -223,8 +230,11 @@ export function useActivityForm({
 
   const save = useMutation({
     // 고치기는 경로가 아니라 고치는 활동의 프로그램으로 보낸다(다른 경로로 들어와도 프로그램이 바뀌지 않게)
-    mutationFn: () => {
-      const input = toInput(draft, editing?.programId ?? programId);
+    mutationFn: async () => {
+      const target =
+        editing?.programId ?? programId ?? (await resolveProgramId?.());
+      if (!target) throw new PrepareError('시리즈를 먼저 골라 주세요');
+      const input = toInput(draft, target);
       return editing
         ? updateActivity(editing.id, input)
         : createActivity(input);
@@ -256,7 +266,7 @@ export function useActivityForm({
     },
   });
 
-  const problems = problemsOf(draft);
+  const problems = [...(blocker ? [blocker] : []), ...problemsOf(draft)];
   const valid = problems.length === 0;
   const viewTrack =
     view.kind === 'track' ? findTrack(draft, view.key) : undefined;
