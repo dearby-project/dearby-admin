@@ -22,7 +22,7 @@ export {
   useRefreshHolidays,
   useUpdateHolidays,
 } from './api/schedule-change';
-export { activityErrorMessage } from './lib/errors';
+export { activityErrorMessage, PrepareError } from './lib/errors';
 export { formatRange } from './lib/format';
 export { scheduleEntries, type ScheduleEntry } from './lib/schedules';
 export { trackInfo, trackNames, type TrackInfo } from './lib/tracks';
