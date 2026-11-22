@@ -74,7 +74,7 @@ npm run dev                   # http://localhost:3001
 src/
   app/        Next 경로만(레이아웃 · 페이지 · 공급자 · 로그인 BFF). 운영자 화면은 (admin) 묶음 아래
   views/      화면(FSD의 pages 계층, Next의 pages와 겹치지 않게 views)
-  views/      categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-editor · timetable-editor · participants · participant-detail · assignments · assignment-submissions · club-requests · past-activity-requests · discord-callback
+  views/      categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-create · activity-editor · timetable-editor · participants · participant-detail · assignments · assignment-submissions · club-requests · past-activity-requests · discord-callback
   widgets/    admin-shell: 왼쪽 메뉴와 내용 칸
   features/   auth: 로그인 버튼 · 디스코드 콜백 · 운영자 판정(AdminGate) · 로그아웃,
               edit-category: 분류(직무 · 직급) 만들기 · 고치기 시트와 지우기,
@@ -83,6 +83,7 @@ src/
               review-organization: 미확인 조직 확인하기 · 합치기 시트 · 지우기,
               edit-program: 프로그램 만들기 · 고치기 시트(여는 조직 검색 · 종류 · 태그 · 커버 · 로고 · 소개 세 칸),
               manage-program: 프로그램 숨기기 · 숨김 풀기 · 지우기,
+              choose-series: 한 화면 활동 추가의 시리즈 정하기(있는 시리즈 찾기 · 새 시리즈 · 여는 조직 찾기 · 새 조직, 저장할 때 조직 → 시리즈 순서로 만들기),
               edit-activity: 활동 편집기(기본값 · 참여 방식 · 일정 · 구분과 덮어쓰기 · 트랙 정원과 가리기 · 충돌 경고) · 쉬는 날 · 반복 회차와 보강 · 팀 절,
               manage-activity: 활동 모집 닫기 · 다시 열기 · 지우기,
               edit-timetable: 시간표 편집기(기본 보기 · 섹션별 항목 · 대상 트랙 · 겹침 검사),
@@ -118,7 +119,7 @@ src/
 ### 화면 틀
 
 - 넓은 화면 중심입니다(`widgets/admin-shell`). 왼쪽 메뉴(220, 화면 높이에 붙어 있음) · 오른쪽 내용(최대 1200). 768보다 좁으면 메뉴가 위로 올라가 가로로 넘깁니다. 맨 앞에 키보드용 "본문으로 건너뛰기"가 있습니다.
-- 메뉴: 조직 · 프로그램 · 활동 · 분류 · 승인 · 지난 활동 · 신고 · 문의 · 필터 구성. 화면이 있는 분류(`/categories`, 직무 · 직급 탭) · 조직(`/organizations`) · 프로그램(`/programs`) · 활동(`/activities`) · 승인(`/club-requests`, 동아리 등록 요청) · 지난 활동(`/past-activity-requests`) · 신고 · 문의만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
+- 메뉴: 조직 · 프로그램 · 활동 · 활동 추가 · 분류 · 승인 · 지난 활동 · 신고 · 문의 · 필터 구성. 화면이 있는 분류(`/categories`, 직무 · 직급 탭) · 조직(`/organizations`) · 프로그램(`/programs`) · 활동(`/activities`) · 활동 추가(`/activities/new`) · 승인(`/club-requests`, 동아리 등록 요청) · 지난 활동(`/past-activity-requests`) · 신고 · 문의만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
 - 화면마다 맨 위에 `PageHeader`(h1과 화면 액션)를 둡니다. 시트 · 대화상자는 연 버튼(Radix Trigger)으로 초점을 돌리고, 그 버튼이 사라졌으면(지움 · 합침) 화면 제목으로 옮깁니다(`restoreFocus`).
 - 첫 화면(`/`)은 아직 따로 없어 분류로 보냅니다.
 
@@ -201,6 +202,15 @@ src/
 - `GET /v1/activities`의 운영자용 조건(`includeHiddenPrograms` · `includeLinkOnlyPrograms` · `includeClosed`, 서버 활동 API "운영자용 조건")으로 숨긴 · 링크 전용 프로그램의 활동과 오래전에 닫힌 활동까지 50개씩 보입니다. 순서는 서버 묶음 순서(모집 중 → 모집 예정 → 지난 활동)입니다. 조건을 보내므로 ADMIN 토큰이어야 합니다.
 - 이름 찾기(서버 `q`, 치는 동안 0.25초 기다린다), 모집 상태(전체 · 모집 중 · 모집 예정 · 모집 끝), 여는 쪽(전체 · 조직 · 사용자), 프로그램 거르기(펼치면 이름 순 20개, 이름으로 찾는다, 맨 위 "모든 프로그램"이 풀기). 프로그램을 고르면 서버가 여는 쪽을 보지 않아 여는 쪽 거르기를 숨기고 풉니다. 바꾸면 첫 쪽으로 갑니다. 고른 프로그램이 그새 지워지면 다시 시도 대신 "프로그램 거르기 풀기"를 보입니다.
 - 줄: 프로그램 썸네일 · 이름과 프로그램 이름(활동 이름이 프로그램끼리 겹치기 쉬워 버튼 · 확인 창에도 프로그램 이름을 붙인다)(누르면 `/programs/{프로그램}/activities/{활동}` 편집 화면, 메뉴는 "프로그램"이 켜진다) · 모집 기간 · 모집 상태(닫은 활동은 "닫음") · 참여 방식 · 정원(바깥 신청은 "없음", 앱 참여에 정원이 없으면 "제한 없음") · 닫기(다시 열기) · 지우기.
+
+## 활동 추가(한 화면)
+
+`/activities/new`(메뉴 "활동 추가", 활동 목록 머리의 "활동 추가" 버튼): 프로그램을 먼저 고르러 가지 않고 한 화면에서 시리즈와 활동을 함께 만듭니다(`views/activity-create`, `features/choose-series`).
+
+- 맨 위 "시리즈(프로그램)": "있는 시리즈 고르기"는 이름으로 찾아 고릅니다(서버 `q`, 숨긴 · 링크 전용 프로그램까지, 펼치면 이름 순 20개). "새 시리즈 만들기"는 이름 · 모드(프로그램 · 이벤트) · 종류를 넣고 여는 조직을 "있는 조직 고르기"(확인된 조직을 이름으로 찾기, 프로그램 시트와 같은 칸)나 "새 조직 만들기"(이름 · 상위 조직)로 정합니다. 모드는 종류가 속한 목록이라(서버가 종류로 `mode`를 정한다) 모드를 바꾸면 그 모드에 없는 종류는 비워집니다. 새 시리즈의 나머지(소개 · 태그 · 커버 · 로고 등)와 새 조직의 나머지(로고 · 색 · 종류 등)는 만든 뒤 각 화면에서 고칩니다.
+- 아래 "활동"은 `/programs/{id}/activities/new`와 같은 편집기(`features/edit-activity`의 `ActivityEditorForm`, 같은 칸 · 검증 · 저장 API `POST /v1/activities`)를 그대로 씁니다. 시리즈를 정하기 전에는 잠가 두고(`inert`, 이미 넣은 내용은 남는다) 정하면 열립니다. 편집기는 프로그램 id 대신 저장할 때 id를 돌려주는 `resolveProgramId`와 저장을 막는 까닭(`blocker`)을 받을 수 있게 했습니다.
+- 저장 순서: 새 조직(`POST /v1/organizations`) → 새 시리즈(`POST /v1/programs`) → 활동(`POST /v1/activities`). 만든 조직 · 시리즈의 id는 화면이 기억해 중간에 막혀 다시 저장해도 다시 만들지 않고 이어서 합니다. 막히면 어느 단계에서 왜 막혔는지와 이미 만든 것("이미 만들었어요")을 알리고, 만든 부분의 칸은 잠급니다. 시리즈 이름이 겹치는 등 새 시리즈가 막히면 이름을 고치고 다시 저장하면 됩니다. 활동까지 저장하면 그 활동의 어드민 화면(`/programs/{프로그램}/activities/{활동}`)으로 옮겨 갑니다.
+- 쓰는 서버 API는 모두 있는 것입니다: 조직 만들기 · 프로그램 만들기 · 활동 만들기는 ADMIN, 시리즈 · 조직 찾기는 목록 조회(운영자용 조건 포함). 조직 · 프로그램 만들기 응답을 그대로 이어 씁니다.
 
 ## 프로그램의 활동
 

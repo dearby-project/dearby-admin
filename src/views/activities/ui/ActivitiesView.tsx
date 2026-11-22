@@ -98,11 +98,17 @@ export function ActivitiesView({
       <PageHeader
         title="활동"
         actions={
-          items && (
-            <Text variant="body" tone="muted" tabular>
-              {total}개
-            </Text>
-          )
+          <>
+            {items && (
+              <Text variant="body" tone="muted" tabular>
+                {total}개
+              </Text>
+            )}
+            {/* 프로그램을 먼저 고르지 않고 한 화면에서 시리즈와 활동을 함께 만든다 */}
+            <Button asChild variant="mint" icon="add">
+              <Link href="/activities/new">활동 추가</Link>
+            </Button>
+          </>
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
