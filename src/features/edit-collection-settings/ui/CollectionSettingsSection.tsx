@@ -18,7 +18,6 @@ import {
 import {
   collectionErrorMessage,
   itemCountsText,
-  requestCollection,
   RunStatusBadge,
   saveCollectionSettings,
   useCollectionOverview,
@@ -27,6 +26,7 @@ import {
   type CollectionRun,
   type CollectionSettings,
 } from '@/entities/collection';
+import { RequestCollectionButton } from '@/features/request-collection';
 import { formatDateTime } from '@/shared/lib';
 import { LoadError, Section, SectionError } from '@/shared/ui';
 import {
@@ -109,14 +109,6 @@ function SettingsForm({
       toast('자동 수집 설정을 저장했어요');
     },
   });
-  const request = useMutation({
-    mutationFn: () => requestCollection(programId),
-    onSuccess: async () => {
-      await refresh();
-      toast('수집을 요청했어요. 배치가 다음 확인 때 가져가요');
-    },
-  });
-
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTouched(true);
@@ -212,27 +204,12 @@ function SettingsForm({
           <Button type="submit" variant="mint" disabled={save.isPending}>
             {save.isPending ? '저장하는 중' : '저장'}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={request.isPending}
-            onClick={() => {
-              request.reset();
-              request.mutate();
-            }}
-          >
-            지금 수집하기
-          </Button>
+          <RequestCollectionButton programId={programId} />
         </div>
-        {request.isError && (
-          <Text variant="caption" tone="destructive" role="alert">
-            {collectionErrorMessage(request.error, '수집을 요청하지 못했어요')}
-          </Text>
-        )}
         {settings.requestedAt && (
           <Text variant="caption" tone="muted">
-            {formatDateTime(settings.requestedAt)}에 수집을 요청했어요. 배치가
-            가져가기를 기다리는 중이에요
+            {formatDateTime(settings.requestedAt)}에 다시 수집을 요청했어요.
+            배치가 가져가기를 기다리는 중이에요
           </Text>
         )}
       </form>
@@ -273,6 +250,9 @@ function SettingsForm({
           <Link href={`/collection/instructions?scope=PROGRAM&${query}`}>
             지침
           </Link>
+        </Button>
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/collection/loop?${query}`}>확인하며 되풀이하기</Link>
         </Button>
       </nav>
     </>

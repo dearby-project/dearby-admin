@@ -131,6 +131,8 @@ const KNOWN_STATS = new Set([
   'durationMs',
   'usage',
   'calls',
+  'evidence',
+  'renderedPages',
 ]);
 
 /** 실행 stats를 (이름, 값) 쌍으로. 없는 키는 건너뛴다(Claude 실행이 실패하면 turns · costUsd · usage가 없다) */
@@ -152,6 +154,21 @@ export function statEntries(
     entries.push({ label: '받은 페이지', value: `${stats.pages}쪽` });
   if (number(stats.durationMs))
     entries.push({ label: '걸린 시간', value: duration(stats.durationMs) });
+  if (number(stats.renderedPages))
+    entries.push({
+      label: '브라우저로 그린 페이지',
+      value: `${stats.renderedPages}쪽`,
+    });
+  const evidence = stats.evidence;
+  if (evidence && typeof evidence === 'object')
+    entries.push({
+      label: '근거 구절 대조',
+      value: [
+        `확인 ${evidence.verified ?? 0}`,
+        `미확인 ${evidence.unverified ?? 0}`,
+        `다시 냄 ${evidence.retried ?? 0}`,
+      ].join(' · '),
+    });
   const usage = stats.usage;
   if (usage && typeof usage === 'object') {
     const tokens = [
@@ -224,4 +241,26 @@ export function pointDelta(before: number, after: number) {
   const delta = Number(((after - before) * 100).toFixed(1));
   if (delta === 0) return '변화 없음';
   return `${delta > 0 ? '+' : ''}${delta}%p`;
+}
+
+/** http(s) 주소만 링크로 연다(수집한 글이라 javascript: 같은 것을 막는다). 아니면 null */
+export function safeHref(value: string | null | undefined) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:'
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 정답 견줌의 값(JSON 그대로)을 칸 모양으로 읽어 줄 목록으로 */
+export function correctionLines(
+  base: CollectedActivity,
+  field: CollectedField,
+  value: unknown,
+): string[] {
+  return fieldLines({ ...base, [field]: value } as CollectedActivity, field);
 }

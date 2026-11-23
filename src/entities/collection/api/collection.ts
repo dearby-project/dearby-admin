@@ -9,6 +9,9 @@ import type {
   CollectionInstruction,
   CollectionItem,
   CollectionItemPage,
+  CollectionLearning,
+  CollectionLoop,
+  FieldHint,
   CollectionLabelInput,
   CollectionOptimization,
   CollectionOverview,
@@ -63,7 +66,9 @@ export const saveCollectionSettings = (
     body: input,
   });
 
-/** 지금 수집하기. 오늘 이미 실패하지 않은 실행이 있으면 409 ALREADY_COLLECTED_TODAY */
+/**
+ * 다시 수집 = 지금 수집하기(같은 API). 하루 한 번에 걸리지 않지만 시리즈마다 하루 10번을 넘으면 409 MANUAL_LIMIT_REACHED,
+ * 도는 중이면 409 COLLECTION_IN_PROGRESS */
 export const requestCollection = (programId: string) =>
   authorizedFetch<CollectionSettings>(
     `/v1/programs/${programId}/collection/requests`,
@@ -155,6 +160,74 @@ export const deleteCollectionLabel = (id: string) =>
   authorizedFetch<void>(`/v1/collection/items/${id}/label`, {
     method: 'DELETE',
   });
+
+// 확인하며 되풀이하기 · 힌트
+
+/** 도는 중일 때 흐름 상태를 다시 받는 간격(밀리초) */
+const LOOP_ACTIVE_MS = 3_000;
+/** 멈춰 있을 때(확인 대기 등) 간격. 다른 곳에서 바뀐 것을 느리게 따라온다 */
+const LOOP_IDLE_MS = 30_000;
+const LOOP_ACTIVE_STATES = ['COLLECTING', 'LEARNING', 'QUEUED'];
+
+/** 시리즈의 되풀이 흐름 상태. 도는 중이면 몇 초마다, 멈춰 있으면 길게 다시 받는다(탭이 가려지면 쉰다) */
+export function useCollectionLoop(programId: string) {
+  return useQuery({
+    queryKey: [...COLLECTION_KEY, 'loop', programId],
+    queryFn: () =>
+      authorizedFetch<CollectionLoop>(
+        `/v1/collection/programs/${programId}/loop`,
+      ),
+    enabled: programId !== '',
+    refetchInterval: (query) =>
+      query.state.data && LOOP_ACTIVE_STATES.includes(query.state.data.state)
+        ? LOOP_ACTIVE_MS
+        : LOOP_IDLE_MS,
+  });
+}
+
+/** 방법 알아내기 최근 30개(새 것 먼저) */
+export function useCollectionLearnings(programId: string) {
+  return useQuery({
+    queryKey: [...COLLECTION_KEY, 'learnings', programId],
+    queryFn: () =>
+      authorizedFetch<CollectionLearning[]>(
+        `/v1/collection/learnings?programId=${programId}`,
+      ),
+    enabled: programId !== '',
+  });
+}
+
+/** 시리즈의 칸별 힌트 상태(12칸, 칸 차례) */
+export function useFieldHints(programId: string) {
+  return useQuery({
+    queryKey: [...COLLECTION_KEY, 'hints', programId],
+    queryFn: () =>
+      authorizedFetch<FieldHint[]>(
+        `/v1/programs/${programId}/collection/hints`,
+      ),
+    enabled: programId !== '',
+  });
+}
+
+/** 힌트 적기 · 고치기(500자까지). 그 칸에 정답을 남긴 가장 최근 결과로 방법 알아내기를 다시 요청한다 */
+export const saveFieldHint = (programId: string, field: string, body: string) =>
+  authorizedFetch<FieldHint>(
+    `/v1/programs/${programId}/collection/hints/${field}`,
+    { method: 'PUT', body: { body } },
+  );
+
+/** 힌트 지우기(힌트가 없으면 404 HINT_NOT_FOUND) */
+export const deleteFieldHint = (programId: string, field: string) =>
+  authorizedFetch<void>(`/v1/programs/${programId}/collection/hints/${field}`, {
+    method: 'DELETE',
+  });
+
+/** 건너뛰기: 이번 안내만 닫는다(그 칸이 또 틀리면 다시 안내) */
+export const dismissFieldHint = (programId: string, field: string) =>
+  authorizedFetch<FieldHint>(
+    `/v1/programs/${programId}/collection/hints/${field}/dismiss`,
+    { method: 'POST' },
+  );
 
 // 지침 판 · 최적화
 
