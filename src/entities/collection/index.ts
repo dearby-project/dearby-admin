@@ -81,3 +81,14 @@ export {
   OptimizationStatusBadge,
   RunStatusBadge,
 } from './ui/StatusBadges';
+export { SeriesSelect } from './ui/SeriesSelect';
+export {
+  differingFields,
+  fieldLines,
+  fieldList,
+  momentText,
+  PHASES,
+  phaseLabel,
+  rangeText,
+  statEntries,
+} from './lib/format';

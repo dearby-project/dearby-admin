@@ -33,6 +33,12 @@ const NAV: readonly NavItem[] = [
   { label: '프로그램', icon: 'books', href: '/programs' },
   { label: '활동', icon: 'calendar', href: '/activities' },
   { label: '활동 추가', icon: 'add', href: '/activities/new' },
+  {
+    label: '수집',
+    icon: 'sparkle',
+    href: '/collection',
+    section: '/collection',
+  },
   { label: '분류', icon: 'hash', href: '/categories' },
   { label: '승인', icon: 'checkmark', href: '/club-requests' },
   { label: '지난 활동', icon: 'flag', href: '/past-activity-requests' },
