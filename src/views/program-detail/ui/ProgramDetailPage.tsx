@@ -1,11 +1,12 @@
 'use client';
 
+import { CollectionSettingsSection } from '@/features/edit-collection-settings';
 import { ApiError, errorMessage } from '@/shared/api';
 import { useProgramDetailPage } from '../model/useProgramDetailPage';
 import { ProgramActivities } from './ProgramActivities';
 import { ProgramDetailView } from './ProgramDetailView';
 
-/** 프로그램 상세(/programs/{id}): 항목과 고치기 · 숨기기 · 지우기, 아래에 딸린 활동 */
+/** 프로그램 상세(/programs/{id}): 항목과 고치기 · 숨기기 · 지우기, 아래에 딸린 활동과 자동 수집 설정 */
 export function ProgramDetailPage({ id }: { id: string }) {
   const model = useProgramDetailPage(id);
   const { program, activities } = model;
@@ -38,6 +39,7 @@ export function ProgramDetailPage({ id }: { id: string }) {
         pages={model.pages}
         onPage={model.setPage}
       />
+      <CollectionSettingsSection programId={id} />
     </ProgramDetailView>
   );
 }
