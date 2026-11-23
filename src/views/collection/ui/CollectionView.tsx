@@ -13,7 +13,9 @@ import {
   ITEM_STATUS_LABELS,
   ITEM_STATUSES,
   ItemStatusBadge,
+  itemCountsText,
   RUN_TRIGGER_LABELS,
+  runCallLines,
   RunStatusBadge,
   SeriesSelect,
   statEntries,
@@ -257,6 +259,8 @@ function RunsTable({ runs }: { runs: CollectionRun[] }) {
     <DataTable caption="수집 실행 기록" columns={RUN_COLUMNS}>
       {runs.map((run) => {
         const stats = statEntries(run.stats);
+        const calls = runCallLines(run.stats);
+        const itemCounts = itemCountsText(run.itemCounts);
         return (
           <DataRow key={run.id}>
             <DataCell header className="align-top">
@@ -286,6 +290,11 @@ function RunsTable({ runs }: { runs: CollectionRun[] }) {
             </DataCell>
             <DataCell className="align-top text-right tabular-nums">
               {run.uploadedCount}
+              {itemCounts && (
+                <Text variant="caption" tone="muted" className="mt-0.5">
+                  {itemCounts}
+                </Text>
+              )}
             </DataCell>
             <DataCell className="align-top text-right tabular-nums">
               {run.rejectedCount}
@@ -299,6 +308,23 @@ function RunsTable({ runs }: { runs: CollectionRun[] }) {
                   {stat.label} {stat.value}
                 </Text>
               ))}
+              {calls.length > 0 && (
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-caption text-muted-foreground">
+                    도구 호출 목록
+                  </summary>
+                  <ol className="mt-1 flex list-decimal flex-col gap-0.5 pl-5">
+                    {calls.map((line, index) => (
+                      <li
+                        key={index}
+                        className="break-all text-caption text-muted-foreground"
+                      >
+                        {line}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
             </DataCell>
             <DataCell className="align-top">
               {run.error ? (
@@ -365,6 +391,10 @@ function ProgramsTable({ programs }: { programs: CollectionOverview[] }) {
                 <RunStatusBadge status={row.lastRun.status} />
                 <Text variant="caption" tone="muted" tabular>
                   {formatDateTime(row.lastRun.startedAt)}
+                </Text>
+                <Text variant="caption" tone="muted" tabular>
+                  찾음 {row.lastRun.foundCount} · 올림{' '}
+                  {row.lastRun.uploadedCount} · 거절 {row.lastRun.rejectedCount}
                 </Text>
               </span>
             ) : (

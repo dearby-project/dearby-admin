@@ -4,6 +4,7 @@ import {
   FIELDS,
   OptimizationStatusBadge,
   percent,
+  personLabel,
   pointDelta,
   type AccuracySplit,
   type CollectionInstruction,
@@ -72,6 +73,11 @@ export function OptimizationsSection({
                   <Text variant="caption" tabular>
                     {formatDateTime(optimization.requestedAt)}
                   </Text>
+                  {optimization.requestedByUser && (
+                    <Text variant="caption" tone="muted">
+                      {personLabel(optimization.requestedByUser)}
+                    </Text>
+                  )}
                 </DataCell>
                 <DataCell className="align-top">
                   <OptimizationStatusBadge status={optimization.status} />
