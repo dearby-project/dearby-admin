@@ -14,3 +14,4 @@ export {
   type ReviewStatus,
   type StatusFilter,
 } from './review';
+export { diffLines, type DiffLine } from './line-diff';
