@@ -425,8 +425,6 @@ function ChangeForm({
     problems.push('끝 시각이 시작보다 앞서요');
   if (onlineUrl.trim() && !/^https:\/\/\S+$/.test(onlineUrl.trim()))
     problems.push('접속 링크는 https://로 시작해야 해요');
-  if (placeValue && (placeValue.lat === null) !== (placeValue.lng === null))
-    problems.push('위도 · 경도는 함께 넣어 주세요');
   const save = useMutation({
     mutationFn: () => changes.change(schedule.id, input),
     onSuccess: () => {

@@ -184,11 +184,6 @@ export function detailChanges(
 
 /** 저장 전에 막을 입력 오류(없으면 null). 범위 · 형식 검사는 서버 안내를 그대로 보인다 */
 export function detailProblem(draft: DetailDraft): string | null {
-  const lat = draft.latitude.trim();
-  const lng = draft.longitude.trim();
-  if ((lat === '') !== (lng === '')) return '위도와 경도를 함께 입력해 주세요';
-  if (lat !== '' && (Number.isNaN(Number(lat)) || Number.isNaN(Number(lng))))
-    return '좌표는 숫자로 입력해 주세요';
   if (
     draft.identifiers.some(
       (row) => (row.source === '') !== (row.value.trim() === ''),

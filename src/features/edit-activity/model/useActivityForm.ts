@@ -54,7 +54,6 @@ function errorSectionOf(error: unknown): ErrorSection | null {
   return null;
 }
 
-const COORD = /^-?\d+(\.\d+)?$/;
 const INT = /^\d+$/;
 /** 일정 하나의 상태 선택지 한도(서버와 같다) */
 export const OPTION_MAX = 10;
@@ -81,24 +80,6 @@ function problemsOf(draft: Draft) {
   ];
   if (ranges.some((r) => endsBefore(r.from, r.to)))
     problems.push('기간의 끝이 시작보다 앞서요');
-  const place = [
-    draft.place,
-    ...tracks.filter((t) => t.overrides.on.place).map((t) => t.overrides.place),
-  ];
-  if (
-    place.some(
-      (p) =>
-        (p.lat.trim() === '') !== (p.lng.trim() === '') ||
-        (p.lat.trim() !== '' &&
-          (!COORD.test(p.lat.trim()) ||
-            !COORD.test(p.lng.trim()) ||
-            Math.abs(Number(p.lat)) > 90 ||
-            Math.abs(Number(p.lng)) > 180)),
-    )
-  )
-    problems.push(
-      '좌표는 위도(-90~90) · 경도(-180~180)를 함께 숫자로 넣어 주세요',
-    );
   const schedules: DraftSchedule[] = [
     ...draft.schedules,
     ...tracks.flatMap((t) => t.schedules),

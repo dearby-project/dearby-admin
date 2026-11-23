@@ -1,5 +1,11 @@
 import { useId } from 'react';
-import { Field, FieldGroup, FieldLabel, Input } from '@dearby/design-system';
+import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+  Input,
+  Text,
+} from '@dearby/design-system';
 import {
   ESTABLISHMENT_LABELS,
   KIND_LABELS,
@@ -12,8 +18,12 @@ import {
   type DetailDraft,
   type MedicalChoice,
 } from '../model/detail';
+import { PLACE_ADDRESS_HINT, PlacePicker } from '@/entities/place';
 import { OptionSelect } from '@/shared/ui';
 import { RowFields } from './RowFields';
+
+const coordOf = (value: string) =>
+  value.trim() === '' || Number.isNaN(Number(value)) ? null : Number(value);
 
 const KINDS = optionsOf(KIND_LABELS);
 const UNITS = optionsOf(SCHOOL_UNIT_LABELS);
@@ -113,50 +123,52 @@ export function DetailFields({
             autoComplete="off"
           />
         </Field>
+      </FieldGroup>
+      <PlacePicker
+        address={draft.road || draft.lot}
+        lat={coordOf(draft.latitude)}
+        lng={coordOf(draft.longitude)}
+        onChange={(change) =>
+          onChange({
+            ...(change.item && {
+              road: change.item.address,
+              lot: change.item.jibunAddress ?? '',
+            }),
+            latitude: change.lat === null ? '' : String(change.lat),
+            longitude: change.lng === null ? '' : String(change.lng),
+          })
+        }
+      />
+      <FieldGroup>
         <Field>
           <FieldLabel htmlFor={`${id}-road`}>도로명 주소</FieldLabel>
           <Input
             id={`${id}-road`}
             value={draft.road}
-            onChange={(e) => onChange({ road: e.target.value })}
+            // 주소 글자를 직접 고치면 옛 핀이 어긋나지 않게 좌표를 비운다(저장할 때 서버가 다시 찾는다)
+            onChange={(e) =>
+              onChange({ road: e.target.value, latitude: '', longitude: '' })
+            }
             maxLength={200}
             autoComplete="off"
+            aria-describedby={`${id}-road-hint`}
           />
+          <Text id={`${id}-road-hint`} variant="caption" tone="muted">
+            {PLACE_ADDRESS_HINT}
+          </Text>
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-lot`}>지번 주소</FieldLabel>
           <Input
             id={`${id}-lot`}
             value={draft.lot}
-            onChange={(e) => onChange({ lot: e.target.value })}
+            onChange={(e) =>
+              onChange({ lot: e.target.value, latitude: '', longitude: '' })
+            }
             maxLength={200}
             autoComplete="off"
           />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field>
-            <FieldLabel htmlFor={`${id}-lat`}>위도</FieldLabel>
-            <Input
-              id={`${id}-lat`}
-              value={draft.latitude}
-              onChange={(e) => onChange({ latitude: e.target.value })}
-              inputMode="decimal"
-              placeholder="37.5665"
-              autoComplete="off"
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`${id}-lng`}>경도</FieldLabel>
-            <Input
-              id={`${id}-lng`}
-              value={draft.longitude}
-              onChange={(e) => onChange({ longitude: e.target.value })}
-              inputMode="decimal"
-              placeholder="126.978"
-              autoComplete="off"
-            />
-          </Field>
-        </div>
       </FieldGroup>
       <RowFields draft={draft} onChange={onChange} />
     </>
