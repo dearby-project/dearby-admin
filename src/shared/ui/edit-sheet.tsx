@@ -34,12 +34,12 @@ export function EditSheet({
         showClose={false}
         aria-describedby={undefined}
         onCloseAutoFocus={restoreFocus}
-        // 시트 안 찾기 목록(cmdk)에서 누른 Esc는 목록만 접는다. Radix는 Esc를 문서의 캡처 단계에서 받아
-        // 목록의 stopPropagation보다 먼저 시트를 닫으므로 여기서 거른다(목록은 자기 keydown으로 접힌다)
+        // 시트 안 찾기 목록(cmdk)과 펼친 장소 검색 목록(data-esc-local)에서 누른 Esc는 목록만 접는다. Radix는 Esc를 문서의
+        // 캡처 단계에서 받아 목록의 stopPropagation보다 먼저 시트를 닫으므로 여기서 거른다(목록은 자기 keydown으로 접힌다)
         onEscapeKeyDown={(event) => {
           if (
             event.target instanceof Element &&
-            event.target.closest('[cmdk-root]')
+            event.target.closest('[cmdk-root], [data-esc-local]')
           )
             event.preventDefault();
         }}

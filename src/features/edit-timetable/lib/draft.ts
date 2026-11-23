@@ -476,7 +476,6 @@ const targetKey = (item: DraftItem) =>
   item.kind === 'BREAK' ? '' : [...item.trackIds].sort().join(',');
 
 const URL = /^https:\/\/\S+$/;
-const COORD = /^-?\d+(\.\d+)?$/;
 const oneLineOver = (value: string, max: number) =>
   value.includes('\n') || value.trim().length > max;
 
@@ -511,19 +510,6 @@ export function checkDraft(
     if (!plain) continue;
     if (item.description.length > LIMITS.description)
       add(item.key, `소개는 ${LIMITS.description}자까지예요`);
-    const { lat, lng } = item.place;
-    if (
-      (lat.trim() === '') !== (lng.trim() === '') ||
-      (lat.trim() !== '' &&
-        (!COORD.test(lat.trim()) ||
-          !COORD.test(lng.trim()) ||
-          Math.abs(Number(lat)) > 90 ||
-          Math.abs(Number(lng)) > 180))
-    )
-      add(
-        item.key,
-        '좌표는 위도(-90~90) · 경도(-180~180)를 함께 숫자로 넣어 주세요',
-      );
     if (item.online && item.onlineUrl.trim() === '')
       add(item.key, '온라인이면 접속 링크를 넣어 주세요');
     const urls = [

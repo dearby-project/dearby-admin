@@ -14,6 +14,7 @@ import {
   Text,
 } from '@dearby/design-system';
 import { TRACK_GROUP_MODE_LABELS } from '@/entities/activity';
+import { PLACE_ADDRESS_HINT, PlacePicker } from '@/entities/place';
 import type { TimetableItemKind } from '@/entities/timetable';
 import { RowActions } from '@/shared/ui';
 import {
@@ -27,6 +28,9 @@ import {
 } from '../lib/draft';
 import type { TimetableForm } from '../model/useTimetableForm';
 import { DayTimeInputs, LineField, LongField, SpeakersField } from './fields';
+
+const coordOf = (value: string) =>
+  value.trim() === '' || Number.isNaN(Number(value)) ? null : Number(value);
 
 const KINDS = ['ITEM', 'BREAK'] as const satisfies TimetableItemKind[];
 const KIND_LABELS: Record<TimetableItemKind, string> = {
@@ -320,48 +324,52 @@ function ItemDetails({
           }
         />
       </FieldGroup>
-      <FieldGroup>
-        <LineField
-          label="장소 이름"
-          value={item.place.name}
-          placeholder="그랜드볼룸, 2층 201호 (선택: 비우면 트랙 · 일정 · 활동의 장소)"
-          onChange={(value) =>
+      <div className="flex flex-col gap-3">
+        <PlacePicker
+          labelPrefix={name}
+          address={item.place.address}
+          lat={coordOf(item.place.lat)}
+          lng={coordOf(item.place.lng)}
+          onChange={(change) =>
             update((i) => {
-              i.place.name = value;
+              const { item: found } = change;
+              if (found) {
+                if (i.place.name.trim() === '' && found.name)
+                  i.place.name = found.name;
+                i.place.address = found.address;
+              }
+              i.place.lat = change.lat === null ? '' : String(change.lat);
+              i.place.lng = change.lng === null ? '' : String(change.lng);
             })
           }
         />
-        <LineField
-          label="주소"
-          value={item.place.address}
-          placeholder="(선택)"
-          onChange={(value) =>
-            update((i) => {
-              i.place.address = value;
-            })
-          }
-        />
-        <LineField
-          label="위도"
-          value={item.place.lat}
-          placeholder="예: 37.4936 (선택)"
-          onChange={(value) =>
-            update((i) => {
-              i.place.lat = value;
-            })
-          }
-        />
-        <LineField
-          label="경도"
-          value={item.place.lng}
-          placeholder="예: 126.9227 (선택)"
-          onChange={(value) =>
-            update((i) => {
-              i.place.lng = value;
-            })
-          }
-        />
-      </FieldGroup>
+        <FieldGroup>
+          <LineField
+            label="장소 이름"
+            value={item.place.name}
+            placeholder="그랜드볼룸, 2층 201호 (선택: 비우면 트랙 · 일정 · 활동의 장소)"
+            onChange={(value) =>
+              update((i) => {
+                i.place.name = value;
+              })
+            }
+          />
+          <LineField
+            label="주소"
+            value={item.place.address}
+            placeholder="(선택)"
+            hint={PLACE_ADDRESS_HINT}
+            onChange={(value) =>
+              update((i) => {
+                // 주소 글자를 직접 고치면 옛 핀이 어긋나지 않게 좌표를 비운다(저장할 때 서버가 다시 찾는다)
+                i.place.address = value;
+                i.place.lat = '';
+                i.place.lng = '';
+              })
+            }
+          />
+        </FieldGroup>
+      </div>
       <div className="flex flex-col gap-2">
         <label className="flex items-center gap-2 text-body">
           <Switch

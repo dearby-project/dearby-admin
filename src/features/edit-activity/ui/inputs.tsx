@@ -7,6 +7,11 @@ import {
   Text,
   Textarea,
 } from '@dearby/design-system';
+import {
+  PLACE_ADDRESS_HINT,
+  PlacePicker,
+  type PlaceChange,
+} from '@/entities/place';
 import type { DraftPlace, DraftRange } from '../lib/draft';
 
 // 편집기 틀(묶음 카드 · 줄 버튼 · 초점 옮기기 · 절 안 오류)은 시간표 편집기와 함께 쓰려고 shared/ui로 옮겼다
@@ -67,19 +72,28 @@ export function RangeFields({
   );
 }
 
-const PLACE_FIELDS: {
-  key: keyof DraftPlace;
-  label: string;
-  placeholder?: string;
-}[] = [
-  { key: 'name', label: '장소 이름' },
-  { key: 'address', label: '주소' },
-  { key: 'short', label: '짧은 꼴', placeholder: '예: 서울 관악구, 온라인' },
-  { key: 'lat', label: '위도', placeholder: '예: 37.4936' },
-  { key: 'lng', label: '경도', placeholder: '예: 126.9227' },
-];
+/** 주소 검색 · 지도에서 고른 바뀜을 장소 초안에 옮긴다(이름은 비어 있을 때만, 짧은 꼴은 알 때만 채운다) */
+function applyPlace(value: DraftPlace, change: PlaceChange): DraftPlace {
+  const { item } = change;
+  return {
+    ...value,
+    ...(item && {
+      name: value.name.trim() === '' ? (item.name ?? value.name) : value.name,
+      address: item.address,
+      short: item.short ?? value.short,
+    }),
+    lat: change.lat === null ? '' : String(change.lat),
+    lng: change.lng === null ? '' : String(change.lng),
+  };
+}
 
-/** 장소 다섯 칸(모두 선택). 칸이 모두 비면 장소가 없는 것이다 */
+const numberOf = (value: string) =>
+  value.trim() === '' || Number.isNaN(Number(value)) ? null : Number(value);
+
+/**
+ * 장소(모두 선택): 주소 검색 + 지도(핀 끌기 · 누르기) 아래에 이름 · 주소 · 짧은 꼴. 칸이 모두 비면 장소가 없는 것이다.
+ * 위도 · 경도는 입력 칸이 아니라 핀이다. 주소 글자를 직접 고치면 옛 핀이 어긋나지 않게 좌표를 비운다(저장할 때 서버가 다시 찾는다)
+ */
 export function PlaceFields({
   labelPrefix,
   value,
@@ -91,24 +105,62 @@ export function PlaceFields({
 }) {
   const id = useId();
   return (
-    <FieldGroup>
-      {PLACE_FIELDS.map(({ key, label, placeholder }) => (
-        <Field key={key}>
-          <FieldLabel htmlFor={`${id}-${key}`}>
+    <div className="flex flex-col gap-3">
+      <PlacePicker
+        labelPrefix={labelPrefix}
+        address={value.address}
+        lat={numberOf(value.lat)}
+        lng={numberOf(value.lng)}
+        onChange={(change) => onChange(applyPlace(value, change))}
+      />
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor={`${id}-name`}>
             <Prefix text={labelPrefix} />
-            {label}
+            장소 이름
           </FieldLabel>
           <Input
-            id={`${id}-${key}`}
-            value={value[key]}
-            inputMode={key === 'lat' || key === 'lng' ? 'decimal' : undefined}
-            placeholder={placeholder ? `${placeholder} (선택)` : '(선택)'}
+            id={`${id}-name`}
+            value={value.name}
+            placeholder="(선택)"
             autoComplete="off"
-            onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+            onChange={(e) => onChange({ ...value, name: e.target.value })}
           />
         </Field>
-      ))}
-    </FieldGroup>
+        <Field>
+          <FieldLabel htmlFor={`${id}-address`}>
+            <Prefix text={labelPrefix} />
+            주소
+          </FieldLabel>
+          <Input
+            id={`${id}-address`}
+            value={value.address}
+            placeholder="(선택)"
+            autoComplete="off"
+            aria-describedby={`${id}-address-hint`}
+            onChange={(e) =>
+              onChange({ ...value, address: e.target.value, lat: '', lng: '' })
+            }
+          />
+          <Text id={`${id}-address-hint`} variant="caption" tone="muted">
+            {PLACE_ADDRESS_HINT}
+          </Text>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${id}-short`}>
+            <Prefix text={labelPrefix} />
+            짧은 꼴
+          </FieldLabel>
+          <Input
+            id={`${id}-short`}
+            value={value.short}
+            placeholder="예: 서울 관악구, 온라인 (선택)"
+            autoComplete="off"
+            onChange={(e) => onChange({ ...value, short: e.target.value })}
+          />
+        </Field>
+      </FieldGroup>
+    </div>
   );
 }
 

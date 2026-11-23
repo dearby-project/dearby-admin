@@ -39,6 +39,7 @@ npm run dev                   # http://localhost:3001
 | `NEXT_PUBLIC_APPLE_SERVICES_ID` | 없음 | 애플 Services ID(공개 값, 웹과 같은 값). 비우면 애플 버튼을 숨긴다 |
 | `NEXT_PUBLIC_DISCORD_CLIENT_ID` | 없음 | 디스코드 앱 Client ID(공개 값, 웹과 같은 앱). 비우면 디스코드 버튼을 숨긴다 |
 | `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID` | 없음 | Brandfetch Logo API 클라이언트 id(공개 값, 웹과 같은 값). 비우면 조직 썸네일의 홈페이지 도메인 로고 단계를 건너뛴다 |
+| `NEXT_PUBLIC_VWORLD_KEY` | 없음 | 브이월드(VWorld) 배경지도 인증키(공개 값). 장소 지도 미리보기의 타일에만 쓰고, 비우거나 타일이 오류를 내면 OpenStreetMap 타일을 쓴다. 키는 발급할 때 등록한 도메인에서만 동작하니 어드민 도메인(로컬은 localhost)을 등록한다 |
 
 - 브라우저는 같은 주소의 `/v1/*`를 부르고 Next가 `API_ORIGIN`으로 넘깁니다(`next.config.ts`의 rewrites). rewrites는 `next dev` · `next build`를 시작할 때 값을 읽으므로 운영에서는 빌드할 때 `API_ORIGIN`을 줍니다. 로그인 라우트 핸들러는 `API_ORIGIN` · `ADMIN_ORIGIN`을 실행할 때 읽습니다.
 - `NEXT_PUBLIC_` 값은 빌드할 때 화면 코드에 들어갑니다. 비밀 값(디스코드 Client Secret, 애플 키)은 어드민에 두지 않고 서버에만 둡니다.
@@ -149,6 +150,15 @@ src/
 - 고르기 시트는 직급 나무를 펼친 목록(어느 깊이든)에서 이름 · 영어 이름 · 별칭 · 경로에 든 글자로 거르고, 고른 뒤 "적용하기"로 확정합니다(고른 것이 지금 값과 같으면 적용 불가). 목록은 처음에 열려 있고 Esc는 목록만 접습니다(한 번 더 누르면 시트가 닫힘).
 - 조직 상세(`/organizations/{id}`)에는 "종류 · 학교 세부" 다음에 "직급" 줄이 있습니다: 지금 쓰는 직급의 뿌리 노드 경로와 출처(이 조직에 붙임 · "삼성에 붙인 직급을 물려받아요"(상위 조직 링크) · 종류 기본값), 쓸 것이 없으면 까닭(종류를 모름 · 그 종류의 기본값이 비어 있음). 붙이기 · 바꾸기는 확인된 조직만(미확인 조직은 합치면 붙인 직급이 함께 지워져 둘 이유가 없다), 떼기는 이 조직에 붙인 것이 있을 때만 보입니다. 이 조회는 공개 API지만 조직을 받은 뒤에만 부릅니다.
 - 조직 쓰기(고치기 · 합치기 · 지우기) 뒤에는 조직 쿼리와 함께 직급 조회도 다시 받습니다(`RANK_KEY`가 조직 쿼리 키 아래, 종류 · 상위 조직이 바뀌면 출처가 바뀐다). 직급 쓰기 뒤에는 개요와 열어 본 조직의 쓸 직급을 모두 다시 받습니다(상위에 붙이면 아래 조직 모두 바뀐다).
+
+## 장소 고르기
+
+장소를 적는 곳(활동 · 트랙 · 일정 · 회차 예외 · 시간표 항목의 장소, 조직의 주소)은 위도 · 경도 칸 없이 "주소 검색 + 지도"로 고릅니다(계약 product/02-states-policies.md "장소와 온라인", 2026-11-23). 서버 `GET /v1/places/search` · `/v1/places/reverse`를 씁니다(`entities/place`: `PlacePicker` · `usePlaceSearch` · `reversePlace`, 지도는 `shared/ui/place-map.tsx`).
+
+- 검색은 300ms 멈추면 보내고 2자 미만이면 부르지 않습니다. 결과(건물 이름 · 도로명 · 지번)에서 고르면 주소 · 짧은 꼴(있는 화면만) · 좌표가 함께 채워지고, 장소 이름이 비어 있을 때만 건물 이름을 넣습니다. 조직은 도로명 ← `address`, 지번 ← `jibunAddress`입니다. 출처가 OSM이면 결과 아래에 "검색 © OpenStreetMap 기여자"를 적습니다.
+- 지도는 Leaflet(브라우저 전용이라 `next/dynamic`)입니다. 핀을 끌거나 지도를 누르면 그 자리로 옮기고, 주소 칸이 비어 있을 때 처음 찍은 경우에만 역지오코딩으로 주소를 채웁니다. "핀 지우기"는 좌표를 비웁니다. 주소 글자를 직접 고치면 좌표를 비웁니다(저장할 때 서버가 주소로 다시 찾는다).
+- 타일은 `NEXT_PUBLIC_VWORLD_KEY`가 있으면 브이월드 Base(화면에 보여 주는 데만 쓰고, 브이월드 지오코더 결과는 저장하지 않는다), 없거나 타일이 오류를 내면 OSM입니다. 출처 줄에는 "© OpenStreetMap 기여자"를 늘 넣습니다.
+- 폼 상태는 문자열 `lat` · `lng`를 그대로 둡니다(저장 본문은 숫자 · null).
 
 ## 조직 관리
 
@@ -331,7 +341,7 @@ src/
 
 | 할 곳 | 할 일 |
 | --- | --- |
-| Vercel | 이 저장소로 프로젝트를 만들고 도메인을 붙인다. 환경 변수 `API_ORIGIN`(서버 주소, 빌드할 때 필요) · `ADMIN_ORIGIN`(`<어드민>`, 없으면 로그인이 모두 막힌다) · `NEXT_PUBLIC_GOOGLE_CLIENT_ID` · `NEXT_PUBLIC_APPLE_SERVICES_ID` · `NEXT_PUBLIC_DISCORD_CLIENT_ID` · `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID`(웹과 같은 값). 지역은 `vercel.json`이 서울(`icn1`)로 정한다 |
+| Vercel | 이 저장소로 프로젝트를 만들고 도메인을 붙인다. 환경 변수 `API_ORIGIN`(서버 주소, 빌드할 때 필요) · `ADMIN_ORIGIN`(`<어드민>`, 없으면 로그인이 모두 막힌다) · `NEXT_PUBLIC_GOOGLE_CLIENT_ID` · `NEXT_PUBLIC_APPLE_SERVICES_ID` · `NEXT_PUBLIC_DISCORD_CLIENT_ID` · `NEXT_PUBLIC_BRANDFETCH_CLIENT_ID`(웹과 같은 값) · `NEXT_PUBLIC_VWORLD_KEY`(브이월드 키, 어드민 도메인을 등록해 발급). 지역은 `vercel.json`이 서울(`icn1`)로 정한다 |
 | 구글 | Google Cloud 콘솔 › 사용자 인증 정보 › 웹과 같은 OAuth 클라이언트 › 승인된 JavaScript 원본에 `<어드민>`(로컬은 `http://localhost:3001`). 서버 `GOOGLE_CLIENT_IDS`는 같은 클라이언트라 그대로 |
 | 애플 | Apple Developer › Services ID(웹과 같은 것) › Sign in with Apple › Domains에 어드민 도메인, Return URLs에 `<어드민>/`(끝 `/` 포함, https만). 서버 `APPLE_REDIRECT_URIS`에도 같은 `<어드민>/`를 쉼표로 더한다(없으면 애플 로그인이 400) |
 | 디스코드 | 개발자 포털 › 웹과 같은 앱 › OAuth2 › Redirects에 `<어드민>/auth/discord/callback`(로컬은 `http://localhost:3001/auth/discord/callback`). 서버 `DISCORD_REDIRECT_URIS`에도 글자 그대로 더한다(없으면 400) |

@@ -94,6 +94,7 @@ export function LineField({
   placeholder,
   type,
   maxLength,
+  hint,
 }: {
   label: string;
   value: string;
@@ -101,6 +102,8 @@ export function LineField({
   placeholder?: string;
   type?: 'url';
   maxLength?: number;
+  /** 칸 아래 안내 한 줄 */
+  hint?: string;
 }) {
   const id = useId();
   return (
@@ -114,8 +117,14 @@ export function LineField({
         maxLength={maxLength}
         placeholder={placeholder}
         autoComplete="off"
+        aria-describedby={hint ? `${id}-hint` : undefined}
         onChange={(e) => onChange(e.target.value)}
       />
+      {hint && (
+        <Text id={`${id}-hint`} variant="caption" tone="muted">
+          {hint}
+        </Text>
+      )}
     </Field>
   );
 }
