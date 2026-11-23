@@ -25,6 +25,7 @@ import {
   differingFields,
   FIELDS,
   fieldList,
+  personLabel,
   PHASES,
   phaseLabel,
   saveCollectionLabel,
@@ -135,6 +136,8 @@ function LabelForm({ item }: { item: CollectionItem }) {
             <Badge variant="mint">{VERDICT_LABELS[label.verdict]}</Badge>
             <Text variant="caption" tone="muted" tabular>
               {formatDateTime(label.updatedAt)}
+              {label.labelledByUser &&
+                ` · ${personLabel(label.labelledByUser)}`}
             </Text>
           </div>
           {label.correctedFields.length > 0 && (

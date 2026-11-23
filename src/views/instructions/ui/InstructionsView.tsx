@@ -13,6 +13,7 @@ import {
 import {
   INSTRUCTION_SOURCE_LABELS,
   InstructionStatusBadge,
+  personLabel,
   SeriesSelect,
   type CollectionInstruction,
   type CollectionOptimization,
@@ -217,6 +218,11 @@ function VersionsTable({ versions }: { versions: CollectionInstruction[] }) {
             </DataCell>
             <DataCell className="align-top whitespace-nowrap">
               {INSTRUCTION_SOURCE_LABELS[version.source]}
+              {version.createdByUser && (
+                <Text variant="caption" tone="muted">
+                  {personLabel(version.createdByUser)}
+                </Text>
+              )}
             </DataCell>
             <DataCell className="align-top">
               {version.note ? (
@@ -332,9 +338,9 @@ function ActivationsSection({
                 {name(activation.previousId)}
               </DataCell>
               <DataCell className="whitespace-nowrap">
-                {activation.activatedBy ? (
+                {activation.activatedByUser ? (
                   <Badge variant="outline">
-                    {activation.activatedBy.slice(0, 8)}
+                    {personLabel(activation.activatedByUser)}
                   </Badge>
                 ) : (
                   <Text variant="caption" tone="muted">

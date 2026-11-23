@@ -72,6 +72,13 @@ export type CollectionSettingsInput = {
   autoPublish: boolean;
 };
 
+/** 기록에 남은 운영자(서버 응답의 `…User` 칸). 프로필이 없거나 탈퇴했으면 handle · name이 null이다 */
+export type CollectionPerson = {
+  id: string;
+  handle: string | null;
+  name: string | null;
+};
+
 export type RunStatus = 'RUNNING' | 'SUCCEEDED' | 'FAILED';
 export type RunTrigger = 'SCHEDULE' | 'MANUAL';
 export type ItemStatus =
@@ -97,8 +104,46 @@ export type CollectionRun = {
   model: string | null;
   commonInstructionId: string | null;
   programInstructionId: string | null;
-  /** 차례 수 · 비용 · 끝난 까닭 등(배치가 정하는 자유 모양) */
-  stats: Record<string, unknown> | null;
+  /** 실행 한 번의 측정(서버 docs/api/collection.md "실행 stats"). 열려 있는 동안 · 옛 실행은 null */
+  stats: RunStats | null;
+};
+
+/** 도구 호출 하나(80개까지). WebSearch는 기록되지 않는다 */
+export type RunCall = {
+  name: 'fetch_page' | 'submit_activity' | 'finish' | (string & {});
+  url: string | null;
+  /** 도구 결과 글(300자까지) */
+  result: string;
+};
+
+/** 토큰 수와 검색 수 */
+export type RunUsage = {
+  inputTokens?: number;
+  outputTokens?: number;
+  cacheCreationInputTokens?: number;
+  cacheReadInputTokens?: number;
+  webSearchRequests?: number;
+};
+
+/**
+ * 배치가 실행을 닫을 때 올리는 값. 항상 있는 키: durationMs · pages · stopReason · calls.
+ * Claude 실행이 실패하면 turns · costUsd · maxTurnsHit · usage는 없다. 모르는 키는 그대로 둔다
+ */
+export type RunStats = {
+  /** 걸린 시간(밀리초) */
+  durationMs?: number;
+  /** 받은 페이지 수 */
+  pages?: number;
+  /** `finish: <이유>` · `finish 없이 끝남` · `차례 한도(N)` */
+  stopReason?: string;
+  calls?: RunCall[];
+  /** Claude의 차례 수 */
+  turns?: number;
+  /** 비용 환산(달러). CLI가 주지 않으면 null */
+  costUsd?: number | null;
+  maxTurnsHit?: boolean;
+  usage?: RunUsage;
+  [key: string]: unknown;
 };
 
 export type CollectionRunPage = { items: CollectionRun[]; totalCount: number };
@@ -120,6 +165,7 @@ export type CollectionLabel = {
   correct: CollectedActivity;
   comment: string | null;
   labelledBy: string | null;
+  labelledByUser: CollectionPerson | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -146,6 +192,7 @@ export type CollectionItem = {
   createdAt: string;
   decidedAt: string | null;
   decidedBy: string | null;
+  decidedByUser: CollectionPerson | null;
   label: CollectionLabel | null;
 };
 
@@ -178,6 +225,7 @@ export type CollectionInstruction = {
   optimizationId: string | null;
   note: string | null;
   createdBy: string | null;
+  createdByUser: CollectionPerson | null;
   createdAt: string;
   activatedAt: string | null;
 };
@@ -187,6 +235,7 @@ export type InstructionActivation = {
   instructionId: string;
   previousId: string | null;
   activatedBy: string | null;
+  activatedByUser: CollectionPerson | null;
   activatedAt: string;
 };
 
@@ -235,6 +284,7 @@ export type CollectionOptimization = {
   note: string | null;
   error: string | null;
   requestedBy: string | null;
+  requestedByUser: CollectionPerson | null;
   requestedAt: string;
   startedAt: string | null;
   finishedAt: string | null;

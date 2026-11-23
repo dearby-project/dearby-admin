@@ -5,6 +5,7 @@ import {
   fieldLabel,
   fieldLines,
   ItemStatusBadge,
+  personLabel,
   type CollectedActivity,
   type CollectionItem,
 } from '@/entities/collection';
@@ -147,8 +148,14 @@ export function CollectionItemView({
             },
             { label: '수집한 때', value: formatDateTime(item.collectedAt) },
             {
-              label: '결정한 때',
-              value: item.decidedAt ? formatDateTime(item.decidedAt) : '없음',
+              label: '결정',
+              value: item.decidedAt
+                ? `${formatDateTime(item.decidedAt)}${
+                    item.decidedByUser
+                      ? ` · ${personLabel(item.decidedByUser)}`
+                      : ''
+                  }`
+                : '없음',
             },
             ...(item.error
               ? [

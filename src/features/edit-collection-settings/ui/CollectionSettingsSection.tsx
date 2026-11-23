@@ -17,6 +17,7 @@ import {
 } from '@dearby/design-system';
 import {
   collectionErrorMessage,
+  itemCountsText,
   requestCollection,
   RunStatusBadge,
   saveCollectionSettings,
@@ -244,8 +245,14 @@ function SettingsForm({
               <RunStatusBadge status={lastRun.status} />
               <span>{formatDateTime(lastRun.startedAt)}</span>
               <span className="text-muted-foreground">
-                찾음 {lastRun.foundCount} · 거절 {lastRun.rejectedCount}
+                찾음 {lastRun.foundCount} · 올림 {lastRun.uploadedCount} · 거절{' '}
+                {lastRun.rejectedCount}
               </span>
+              {itemCountsText(lastRun.itemCounts) && (
+                <span className="basis-full text-caption text-muted-foreground">
+                  {itemCountsText(lastRun.itemCounts)}
+                </span>
+              )}
             </span>
           ) : (
             '아직 실행하지 않았어요'
