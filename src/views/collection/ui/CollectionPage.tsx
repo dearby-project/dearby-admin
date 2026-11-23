@@ -46,6 +46,8 @@ function CollectionScreen() {
       onProgramId={model.setProgramId}
       filter={model.filter}
       onFilter={model.setFilter}
+      unverifiedOnly={model.unverifiedOnly}
+      onUnverifiedOnly={model.setUnverifiedOnly}
       items={model.items.data?.items}
       runs={model.runs.data?.items}
       programs={model.programs.data}

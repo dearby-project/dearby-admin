@@ -108,6 +108,13 @@ export type CollectionRun = {
   stats: RunStats | null;
 };
 
+/** 근거 구절 대조 수: 맞아서 올림 · 근거 미확인으로 올림 · 맞지 않아 다시 내게 함 */
+export type RunEvidence = {
+  verified?: number;
+  unverified?: number;
+  retried?: number;
+};
+
 /** 도구 호출 하나(80개까지). WebSearch는 기록되지 않는다 */
 export type RunCall = {
   name: 'fetch_page' | 'submit_activity' | 'finish' | (string & {});
@@ -143,6 +150,10 @@ export type RunStats = {
   costUsd?: number | null;
   maxTurnsHit?: boolean;
   usage?: RunUsage;
+  /** 브라우저로 그린 페이지 수(2026-11-24 전 실행에는 없다) */
+  renderedPages?: number;
+  /** 근거 구절 대조 수(2026-11-24 전 실행에는 없다) */
+  evidence?: RunEvidence;
   [key: string]: unknown;
 };
 
@@ -194,6 +205,30 @@ export type CollectionItem = {
   decidedBy: string | null;
   decidedByUser: CollectionPerson | null;
   label: CollectionLabel | null;
+  /** 근거 구절 대조: true 확인함 · false 근거 미확인 · null 대조하지 않음(옛 결과) */
+  evidenceVerified: boolean | null;
+  /** 같은 기수의 앞 결과 · 앞선 정답과 견준 것. 없으면 null */
+  comparison: ItemComparison | null;
+};
+
+/** 앞서 정답을 남긴 칸이 이번에 어떻게 나왔는지 */
+export type CorrectionOutcome = {
+  field: CollectedField;
+  /** 이번 원본 수집값이 정답과 같음(스킬로 맞힘) */
+  fixed: boolean;
+  /** 원본은 틀렸지만 같은 실수 보정이 정답으로 바꿔 둠 */
+  autoCorrected: boolean;
+  collected: unknown;
+  correct: unknown;
+};
+
+export type ItemComparison = {
+  previousItemId: string | null;
+  previousRunId: string | null;
+  /** 앞 결과와 원본 수집값이 다른 칸 */
+  changedFields: CollectedField[];
+  correctionLabelItemId: string | null;
+  corrections: CorrectionOutcome[];
 };
 
 export type CollectionItemPage = {
@@ -211,7 +246,7 @@ export type CollectionLabelInput = {
 export type InstructionScope = 'COMMON' | 'PROGRAM';
 export type InstructionStatus =
   'CANDIDATE' | 'ACTIVE' | 'RETIRED' | 'DISCARDED';
-export type InstructionSource = 'SEED' | 'OPERATOR' | 'OPTIMIZER';
+export type InstructionSource = 'SEED' | 'OPERATOR' | 'OPTIMIZER' | 'LEARNED';
 
 export type CollectionInstruction = {
   id: string;
@@ -320,3 +355,88 @@ export type CollectorToken = {
 
 /** 발급 응답: token은 이때 한 번만 있다 */
 export type IssuedCollectorToken = CollectorToken & { token: string };
+
+// 확인하며 되풀이하기(서버 docs/api/collection.md "확인하며 되풀이하기" · "힌트")
+
+export type LoopState =
+  | 'COLLECTING'
+  | 'LEARNING'
+  | 'QUEUED'
+  | 'SKILL_APPLIED'
+  | 'NOT_FOUND'
+  | 'LEARNING_FAILED'
+  | 'IDLE'
+  | 'RUN_FAILED'
+  | 'AWAITING_REVIEW'
+  | 'REVIEWED';
+
+export type LearningStatus =
+  'REQUESTED' | 'RUNNING' | 'APPLIED' | 'NOT_FOUND' | 'FAILED';
+
+/** 칸 하나의 방법 알아내기 결과. found면 method · quote · pageUrl · whyWrong, 아니면 reason */
+export type LearningFieldResult = {
+  field: CollectedField;
+  found: boolean;
+  pageUrl: string | null;
+  quote: string | null;
+  whyWrong: string | null;
+  method: string | null;
+  reason: string | null;
+};
+
+export type CollectionLearning = {
+  id: string;
+  programId: string;
+  itemId: string;
+  runId: string;
+  trigger: 'LABEL' | 'HINT';
+  status: LearningStatus;
+  fields: CollectedField[];
+  /** 끝나기 전에는 null */
+  results: LearningFieldResult[] | null;
+  baseInstructionId: string | null;
+  instructionId: string | null;
+  model: string | null;
+  stats: Record<string, unknown> | null;
+  error: string | null;
+  requestedBy: string | null;
+  requestedByUser: CollectionPerson | null;
+  requestedAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
+
+export type HintReason = 'NO_HINT' | 'HINT_NOT_WORKING';
+
+export type FieldHint = {
+  field: CollectedField;
+  fieldLabel: string;
+  hint: {
+    body: string;
+    updatedAt: string;
+    updatedBy: string | null;
+    updatedByUser: CollectionPerson | null;
+  } | null;
+  countedFrom: string | null;
+  dismissedAt: string | null;
+  wrongCount: number;
+  lastWrongAt: string | null;
+  needsHint: boolean;
+  reason: HintReason | null;
+};
+
+export type CollectionLoop = {
+  programId: string;
+  programName: string | null;
+  state: LoopState;
+  /** 다시 수집을 요청해 둔 시각(배치가 가져가면 null) */
+  requestedAt: string | null;
+  manualRunsToday: number;
+  manualRunsLimit: number;
+  latestRun: CollectionRun | null;
+  items: CollectionItem[];
+  unreviewedCount: number;
+  latestLearning: CollectionLearning | null;
+  programInstruction: CollectionInstruction | null;
+  hintsNeeded: FieldHint[];
+};

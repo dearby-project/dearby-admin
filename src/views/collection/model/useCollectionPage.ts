@@ -27,6 +27,8 @@ export function useCollectionPage() {
   const view: CollectionViewKind =
     VIEWS.find((v) => v === params.get('view')) ?? 'items';
   const programId = params.get('programId') ?? '';
+  // 서버에 거르는 값이 없어 받은 쪽 안에서만 거른다(근거 미확인 = evidenceVerified false)
+  const unverifiedOnly = params.get('evidence') === 'unverified';
   const filter: ItemFilter =
     ITEM_STATUSES.find((s) => s === params.get('status')) ??
     (params.get('status') === 'ALL' ? 'ALL' : DEFAULT_FILTER);
@@ -55,6 +57,7 @@ export function useCollectionPage() {
     view,
     programId,
     filter,
+    unverifiedOnly,
     items,
     runs,
     programs,
@@ -70,6 +73,8 @@ export function useCollectionPage() {
       update({ programId: next || null });
       setPage(0);
     },
+    setUnverifiedOnly: (next: boolean) =>
+      update({ evidence: next ? 'unverified' : null }),
     setFilter: (next: ItemFilter) => {
       update({ status: next === DEFAULT_FILTER ? null : next });
       setPage(0);

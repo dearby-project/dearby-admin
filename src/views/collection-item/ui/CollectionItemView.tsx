@@ -6,6 +6,7 @@ import {
   fieldLines,
   ItemStatusBadge,
   personLabel,
+  safeHref,
   type CollectedActivity,
   type CollectionItem,
 } from '@/entities/collection';
@@ -119,6 +120,19 @@ export function CollectionItemView({
               ),
             },
             {
+              label: '근거 확인',
+              value:
+                item.evidenceVerified === false ? (
+                  <Badge variant="destructive">
+                    <span aria-hidden>! </span>근거 미확인
+                  </Badge>
+                ) : item.evidenceVerified === true ? (
+                  '근거 구절이 받은 페이지에 있었어요'
+                ) : (
+                  '대조하지 않았어요'
+                ),
+            },
+            {
               label: '이어진 활동',
               value: item.activityId ? (
                 <Link
@@ -186,18 +200,6 @@ export function CollectionItemView({
       </div>
     </>
   );
-}
-
-/** http(s) 주소만 링크로 연다(수집한 글이라 javascript: 같은 것을 막는다) */
-function safeHref(value: string) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' || url.protocol === 'http:'
-      ? url.href
-      : null;
-  } catch {
-    return null;
-  }
 }
 
 const COLUMNS = [

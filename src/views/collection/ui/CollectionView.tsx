@@ -5,6 +5,7 @@ import {
   EmptyHeader,
   EmptyTitle,
   Skeleton,
+  Switch,
   Text,
   ToggleGroup,
   ToggleGroupItem,
@@ -56,6 +57,8 @@ export function CollectionView({
   onProgramId,
   filter,
   onFilter,
+  unverifiedOnly,
+  onUnverifiedOnly,
   items,
   runs,
   programs,
@@ -73,6 +76,8 @@ export function CollectionView({
   onProgramId: (programId: string) => void;
   filter: ItemFilter;
   onFilter: (filter: ItemFilter) => void;
+  unverifiedOnly: boolean;
+  onUnverifiedOnly: (on: boolean) => void;
   items: CollectionItem[] | undefined;
   runs: CollectionRun[] | undefined;
   programs: CollectionOverview[] | undefined;
@@ -84,7 +89,11 @@ export function CollectionView({
   pages: number;
   onPage: (page: number) => void;
 }) {
-  const rows = view === 'items' ? items : view === 'runs' ? runs : programs;
+  const shownItems = unverifiedOnly
+    ? items?.filter((item) => item.evidenceVerified === false)
+    : items;
+  const rows =
+    view === 'items' ? shownItems : view === 'runs' ? runs : programs;
   return (
     <>
       <PageHeader
@@ -145,6 +154,23 @@ export function CollectionView({
             ))}
           </ToggleGroup>
         )}
+        {view === 'items' && (
+          <div className="flex flex-col gap-1 px-1">
+            <label className="flex items-center gap-2 text-body">
+              <Switch
+                checked={unverifiedOnly}
+                onCheckedChange={onUnverifiedOnly}
+              />
+              근거 미확인만 보기
+            </label>
+            {unverifiedOnly && (
+              <Text variant="caption" tone="muted">
+                지금 보이는 쪽 안에서만 걸러요. 다른 쪽도 살펴보려면 쪽을 넘겨
+                주세요
+              </Text>
+            )}
+          </div>
+        )}
       </div>
       <LoadingRegion loading={loading}>
         {!rows && !error ? (
@@ -158,11 +184,13 @@ export function CollectionView({
         ) : rows?.length === 0 ? (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>{emptyTitle(view, filter)}</EmptyTitle>
+              <EmptyTitle>
+                {emptyTitle(view, filter, unverifiedOnly)}
+              </EmptyTitle>
             </EmptyHeader>
           </Empty>
         ) : view === 'items' ? (
-          <ItemsTable items={items ?? []} />
+          <ItemsTable items={shownItems ?? []} />
         ) : view === 'runs' ? (
           <RunsTable runs={runs ?? []} />
         ) : (
@@ -176,7 +204,13 @@ export function CollectionView({
   );
 }
 
-function emptyTitle(view: CollectionViewKind, filter: ItemFilter) {
+function emptyTitle(
+  view: CollectionViewKind,
+  filter: ItemFilter,
+  unverifiedOnly: boolean,
+) {
+  if (view === 'items' && unverifiedOnly)
+    return '이 쪽에는 근거 미확인 결과가 없어요';
   if (view === 'runs') return '실행 기록이 없어요';
   if (view === 'programs')
     return '자동 수집 설정이 있는 시리즈가 없어요. 시리즈 상세에서 켜 주세요';
@@ -206,6 +240,11 @@ function ItemsTable({ items }: { items: CollectionItem[] }) {
             >
               {item.name}
             </Link>
+            {item.evidenceVerified === false && (
+              <Badge variant="destructive" className="ml-2">
+                <span aria-hidden>! </span>근거 미확인
+              </Badge>
+            )}
           </DataCell>
           <DataCell className="align-top">
             <Link
