@@ -126,3 +126,14 @@ export function statEntries(
     ];
   });
 }
+
+/** 0~1 비율을 "85.5%"로(소수 한 자리, 정수면 소수 없이) */
+export const percent = (value: number) =>
+  `${Number((value * 100).toFixed(1))}%`;
+
+/** 비율 두 값의 차이를 "+5%p" · "-2.5%p" · "변화 없음"으로 */
+export function pointDelta(before: number, after: number) {
+  const delta = Number(((after - before) * 100).toFixed(1));
+  if (delta === 0) return '변화 없음';
+  return `${delta > 0 ? '+' : ''}${delta}%p`;
+}

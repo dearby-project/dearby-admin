@@ -87,8 +87,10 @@ export {
   fieldLines,
   fieldList,
   momentText,
+  percent,
   PHASES,
   phaseLabel,
+  pointDelta,
   rangeText,
   statEntries,
 } from './lib/format';
