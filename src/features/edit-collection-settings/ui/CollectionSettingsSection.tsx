@@ -147,7 +147,7 @@ function SettingsForm({
             onChange={(e) => set('interval', e.target.value)}
             aria-invalid={touched && problems.interval !== null}
             aria-describedby={`${id}-interval-help`}
-            className="max-w-40"
+            className="border border-border max-w-40"
           />
           <FieldDescription
             id={`${id}-interval-help`}
@@ -165,6 +165,7 @@ function SettingsForm({
             출처 주소(한 줄에 하나, https, {SOURCE_URL_MAX}개까지)
           </FieldLabel>
           <Textarea
+            className="border border-border"
             id={`${id}-sources`}
             value={draft.sources}
             onChange={(e) => set('sources', e.target.value)}
@@ -243,7 +244,7 @@ function SettingsForm({
               <RunStatusBadge status={lastRun.status} />
               <span>{formatDateTime(lastRun.startedAt)}</span>
               <span className="text-muted-foreground">
-                찾음 {lastRun.foundCount} · 올림 {lastRun.uploadedCount}
+                찾음 {lastRun.foundCount} · 거절 {lastRun.rejectedCount}
               </span>
             </span>
           ) : (

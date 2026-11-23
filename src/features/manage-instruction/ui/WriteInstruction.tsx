@@ -105,7 +105,7 @@ function WriteForm({
           spellCheck={false}
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          className="font-mono text-caption"
+          className="border border-border font-mono text-caption"
           aria-describedby={`${id}-body-help`}
         />
         <FieldDescription id={`${id}-body-help`} className="px-4 tabular-nums">
@@ -115,6 +115,7 @@ function WriteForm({
       <Field>
         <FieldLabel htmlFor={`${id}-note`}>메모</FieldLabel>
         <Input
+          className="border border-border"
           id={`${id}-note`}
           maxLength={NOTE_MAX}
           autoComplete="off"

@@ -218,6 +218,7 @@ function LabelForm({ item }: { item: CollectionItem }) {
           <Field>
             <FieldLabel htmlFor={`${id}-description`}>소개</FieldLabel>
             <Textarea
+              className="border border-border"
               id={`${id}-description`}
               rows={5}
               value={draft.description}
@@ -312,6 +313,7 @@ function LabelForm({ item }: { item: CollectionItem }) {
           <Field>
             <FieldLabel htmlFor={`${id}-comment`}>피드백 글</FieldLabel>
             <Textarea
+              className="border border-border"
               id={`${id}-comment`}
               rows={3}
               maxLength={COMMENT_MAX}
@@ -414,6 +416,7 @@ function TextField({
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input
+        className="border border-border"
         id={id}
         type={url ? 'url' : 'text'}
         inputMode={url ? 'url' : undefined}
@@ -446,6 +449,7 @@ function LinesField({
     <Field>
       <FieldLabel htmlFor={id}>{label}(한 줄에 하나)</FieldLabel>
       <Textarea
+        className="border border-border"
         id={id}
         rows={4}
         value={value}
@@ -539,6 +543,7 @@ function ScheduleRow({
             <span className="sr-only">{`${name} `}</span>제목
           </FieldLabel>
           <Input
+            className="border border-border"
             id={`${id}-title`}
             autoComplete="off"
             value={schedule.title}
@@ -570,6 +575,7 @@ function ScheduleRow({
             <span className="sr-only">{`${name} `}</span>글자 날짜
           </FieldLabel>
           <Input
+            className="border border-border"
             id={`${id}-label`}
             autoComplete="off"
             value={schedule.dateLabel}
@@ -584,6 +590,7 @@ function ScheduleRow({
             <span className="sr-only">{`${name} `}</span>원문 링크
           </FieldLabel>
           <Input
+            className="border border-border"
             id={`${id}-source`}
             type="url"
             inputMode="url"

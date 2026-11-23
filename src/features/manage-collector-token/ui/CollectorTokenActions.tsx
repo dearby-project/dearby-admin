@@ -74,6 +74,7 @@ export function IssueCollectorToken() {
         <Field className="min-w-60 flex-1">
           <FieldLabel htmlFor={`${id}-name`}>이름</FieldLabel>
           <Input
+            className="border border-border"
             id={`${id}-name`}
             value={name}
             maxLength={NAME_MAX}
@@ -106,7 +107,7 @@ export function IssueCollectorToken() {
           className="flex flex-col gap-3 rounded-md border border-border px-4 py-3"
         >
           <Text variant="body" weight="semibold">
-            {issued.name} 토큰을 발급했어요
+            토큰을 발급했어요: {issued.name}
           </Text>
           <Text variant="caption" tone="amber">
             이 값은 지금 한 번만 보여요. 닫으면 다시 볼 수 없으니 복사해 안전한

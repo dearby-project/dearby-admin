@@ -307,11 +307,10 @@ function AccuracyTable({
         {keys.map((key) => row(fieldLabel(key), key))}
       </DataTable>
       <Text variant="caption" tone="muted" className="px-1 tabular-nums">
-        학습용 {baseline.train.count}개
+        잰 라벨: 학습용 {baseline.train.count}개
         {hasHoldout
           ? ` · 확인용 ${baseline.holdout?.count ?? 0}개`
           : ' · 확인용 없음(라벨이 적음)'}
-        으로 쟀어요
       </Text>
     </div>
   );

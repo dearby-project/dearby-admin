@@ -241,8 +241,8 @@ function VersionsTable({ versions }: { versions: CollectionInstruction[] }) {
                   : '적용한 적 없음'}
               </Text>
             </DataCell>
-            <DataCell className="align-top">
-              <div className="flex flex-wrap justify-end gap-1">
+            <DataCell className="w-px whitespace-nowrap align-top">
+              <div className="flex justify-end gap-1">
                 <Button
                   type="button"
                   variant="outline"
