@@ -82,6 +82,8 @@ function applyPlace(value: DraftPlace, change: PlaceChange): DraftPlace {
       address: item.address,
       short: item.short ?? value.short,
     }),
+    // 상세주소(동 · 층 · 호)를 붙인 새 이름
+    ...(change.name !== undefined && { name: change.name }),
     lat: change.lat === null ? '' : String(change.lat),
     lng: change.lng === null ? '' : String(change.lng),
   };
@@ -109,6 +111,7 @@ export function PlaceFields({
       <PlacePicker
         labelPrefix={labelPrefix}
         address={value.address}
+        name={value.name}
         lat={numberOf(value.lat)}
         lng={numberOf(value.lng)}
         onChange={(change) => onChange(applyPlace(value, change))}

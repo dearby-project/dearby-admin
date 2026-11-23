@@ -328,6 +328,7 @@ function ItemDetails({
         <PlacePicker
           labelPrefix={name}
           address={item.place.address}
+          name={item.place.name}
           lat={coordOf(item.place.lat)}
           lng={coordOf(item.place.lng)}
           onChange={(change) =>
@@ -338,6 +339,8 @@ function ItemDetails({
                   i.place.name = found.name;
                 i.place.address = found.address;
               }
+              // 상세주소(동 · 층 · 호)를 붙인 새 이름
+              if (change.name !== undefined) i.place.name = change.name;
               i.place.lat = change.lat === null ? '' : String(change.lat);
               i.place.lng = change.lng === null ? '' : String(change.lng);
             })
