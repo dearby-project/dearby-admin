@@ -28,3 +28,52 @@
     @apply font-sans;
   }
 }
+
+/*
+ * 장소 지도(Leaflet, shared/ui/place-map): 글꼴은 화면 것을 따르고, 확대 단추와 출처 줄은 디자인 시스템 면 · 글자색을 쓴다.
+ * leaflet.css보다 뒤에 불러와도 이기도록 선택자에 .place-map.leaflet-container를 앞세운다.
+ * 다크(.dk)에서는 타일 층에만 필터를 걸어 어둡게 한다(새 타일 서비스 없이). 핀 · 출처 · 확대 단추는 다른 층이라 필터를 받지 않고 토큰 색을 쓴다
+ */
+.place-map.leaflet-container {
+  font: inherit;
+  font-size: 11px;
+}
+.place-map.leaflet-container .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--background) 82%, transparent);
+  color: var(--muted-foreground);
+  padding: 1px 6px;
+}
+.place-map.leaflet-container .leaflet-control-attribution a {
+  color: var(--foreground);
+}
+.place-map.leaflet-container .leaflet-bar {
+  border: 0.5px solid var(--border);
+  box-shadow: none;
+}
+.place-map.leaflet-container .leaflet-bar a {
+  background-color: var(--background);
+  color: var(--foreground);
+  border-bottom-color: var(--border);
+}
+.place-map.leaflet-container .leaflet-bar a.leaflet-disabled {
+  color: var(--muted-foreground);
+  opacity: 0.5;
+}
+.dk .place-map.leaflet-container {
+  background: var(--muted);
+}
+.dk .place-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85)
+    saturate(0.7);
+}
+.place-pin {
+  background: none;
+  border: 0;
+}
+/* 키보드 포커스: 글자색 고리 + 배경색 틈(어떤 타일 위에서도 3:1 이상) */
+.place-pin:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--background);
+}
