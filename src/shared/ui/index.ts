@@ -18,3 +18,4 @@ export { PageHeader } from './page-header';
 export { Pager } from './pager';
 export { restoreFocus } from './restore-focus';
 export { StatusFilterGroup } from './status-filter';
+export { DiffView } from './diff-view';

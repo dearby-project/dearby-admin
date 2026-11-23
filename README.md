@@ -74,7 +74,7 @@ npm run dev                   # http://localhost:3001
 src/
   app/        Next 경로만(레이아웃 · 페이지 · 공급자 · 로그인 BFF). 운영자 화면은 (admin) 묶음 아래
   views/      화면(FSD의 pages 계층, Next의 pages와 겹치지 않게 views)
-  views/      categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-create · activity-editor · timetable-editor · participants · participant-detail · assignments · assignment-submissions · club-requests · past-activity-requests · discord-callback
+  views/      categories · organizations · organization-detail · unverified-organizations · programs · program-detail · activities · activity-create · activity-editor · timetable-editor · participants · participant-detail · assignments · assignment-submissions · club-requests · past-activity-requests · collection · collection-item · instructions · collection-accuracy · collector-tokens · discord-callback
   widgets/    admin-shell: 왼쪽 메뉴와 내용 칸
   features/   auth: 로그인 버튼 · 디스코드 콜백 · 운영자 판정(AdminGate) · 로그아웃,
               edit-category: 분류(직무 · 직급) 만들기 · 고치기 시트와 지우기,
@@ -91,6 +91,8 @@ src/
               divide-teams: 호스트가 팀 나누기(팀 목록 · 새 팀 · 넣기 · 옮기기 · 인원 범위 경고),
               assign-tracks: 신청자의 트랙과 배정 구분 고르기, edit-questions: 지원서 질문 절,
               edit-related-activity: 관련 활동 고르기 · 지우기, toggle-contact-share: 참가자 목록 연락처 공유 켜기,
+              edit-collection-settings: 시리즈 상세의 자동 수집 설정 구역, label-collection-item: 수집 결과 칸별 정답 편집기, decide-collection-item: 결과 공개 · 버리기,
+              manage-instruction: 지침 새 판 쓰기 · 적용 · 되돌리기 · 버리기 · 최적화 실행, manage-collector-token: 서비스 토큰 발급 · 거두기,
               decide-club-request: 동아리 등록 요청 승인 · 거절 시트,
               decide-past-activity-request: 지난 활동 요청 활동에 잇기 · 새 활동으로 만들어 잇기 · 반려 시트,
               edit-chapters: 챕터 절(이름 · 순서 · 속한 일정, 통째로 저장), edit-assignment: 과제 만들기 · 고치기 시트와 지우기
@@ -103,7 +105,7 @@ src/
               participant: 신청자 목록(트랙별 확정 수 trackCounts) · 한 사람 · 트랙 정하기 · 선발 방식 · 표시 · 발표 · 수료 API,
               team: 팀 설정 · 팀 목록 · 팀 단위 승인 · 호스트 팀 나누기 API와 오류 문장, application-form: 지원서 질문 조회 · 통째로 바꾸기 API,
               assignment: 챕터 조회 · 통째로 바꾸기, 과제 목록 · 쓰기, 제출 현황 API와 오류 문장,
-              club-request: 동아리 등록 요청 목록 · 결정 API
+              club-request: 동아리 등록 요청 목록 · 결정 API, collection: 자동 수집 API(설정 · 실행 · 결과 · 라벨 · 지침 판 · 최적화 · 일치율 · 서비스 토큰) · 상태 배지 · 시리즈 고르기
   shared/     api: fetch 감싼 함수 · 오류 문장, lib: PKCE · GIS · 화면 모드,
               ui: 목록 표 · 상세 · 편집 시트 · 확인 대화상자 · 화면 머리 · 경로 · 고르기 칸 · 불러오기 · 편집기 틀(묶음 카드 · 줄 버튼 · 초점 옮기기) · 날짜와 시각 칸
 ```
@@ -119,7 +121,7 @@ src/
 ### 화면 틀
 
 - 넓은 화면 중심입니다(`widgets/admin-shell`). 왼쪽 메뉴(220, 화면 높이에 붙어 있음) · 오른쪽 내용(최대 1200). 768보다 좁으면 메뉴가 위로 올라가 가로로 넘깁니다. 맨 앞에 키보드용 "본문으로 건너뛰기"가 있습니다.
-- 메뉴: 조직 · 프로그램 · 활동 · 활동 추가 · 분류 · 승인 · 지난 활동 · 신고 · 문의 · 필터 구성. 화면이 있는 분류(`/categories`, 직무 · 직급 탭) · 조직(`/organizations`) · 프로그램(`/programs`) · 활동(`/activities`) · 활동 추가(`/activities/new`) · 승인(`/club-requests`, 동아리 등록 요청) · 지난 활동(`/past-activity-requests`) · 신고 · 문의만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
+- 메뉴: 조직 · 프로그램 · 활동 · 활동 추가 · 수집 · 분류 · 승인 · 지난 활동 · 신고 · 문의 · 필터 구성. 화면이 있는 수집(`/collection`) · 분류(`/categories`, 직무 · 직급 탭) · 조직(`/organizations`) · 프로그램(`/programs`) · 활동(`/activities`) · 활동 추가(`/activities/new`) · 승인(`/club-requests`, 동아리 등록 요청) · 지난 활동(`/past-activity-requests`) · 신고 · 문의만 켜고, 나머지는 누를 수 없게 흐리게 두며 화면 읽기에는 "준비 중"을 함께 읽힙니다. 줄 모양은 디자인 시스템 `Sidebar.NavItem`과 같은 값이고(그 부품은 링크 주소 · 비활성을 받지 않아 직접 그린다), 지금 화면은 `aria-current="page"`입니다. 메뉴 아래에 로그아웃이 있습니다.
 - 화면마다 맨 위에 `PageHeader`(h1과 화면 액션)를 둡니다. 시트 · 대화상자는 연 버튼(Radix Trigger)으로 초점을 돌리고, 그 버튼이 사라졌으면(지움 · 합침) 화면 제목으로 옮깁니다(`restoreFocus`).
 - 첫 화면(`/`)은 아직 따로 없어 분류로 보냅니다.
 
@@ -369,6 +371,23 @@ src/
 - 처리 표시(`features/mark-review`): `처리함` · `기각` 버튼. 처리 전으로는 되돌리지 못하고 처리함과 기각 사이는 고칠 수 있어, 현재 상태 버튼만 막습니다. 서버는 기록만 하며 메일을 보내거나 대상을 숨기지 않습니다.
 - 대상에 대한 조치(숨기기 · 이용 정지)는 서버에 API가 없어 두지 않았습니다.
 - 신고 내용 · 이메일은 화면에만 그립니다(주소 · 로그에 넣지 않는다).
+
+## 자동 수집
+
+서버 [자동 수집 API](https://github.com/fixabley/dearby-server/blob/main/docs/api/collection.md)(계약 `product/02-states-policies.md` "자동 수집")의 운영자 화면입니다(`entities/collection`, `features/edit-collection-settings` · `label-collection-item` · `decide-collection-item` · `manage-instruction` · `manage-collector-token`, `views/collection*` · `instructions` · `collector-tokens`, `widgets/collection-nav`). 데이터는 모두 `authorizedFetch`와 react-query로 클라이언트에서 받습니다.
+
+| 경로 | 화면 |
+| --- | --- |
+| `/programs/{id}` 아래 "자동 수집" 구역 | 켜기 · 주기(1~90일) · 출처 주소(https, 10개까지, 한 줄에 하나) · 확인 없이 공개를 저장하고(`PUT …/collection`), 지금 수집하기(`POST …/collection/requests`, 409 `ALREADY_COLLECTED_TODAY` 안내), 마지막 실행 · 확인 대기 수, 이 시리즈의 결과 · 실행 기록 · 지침 링크 |
+| `/collection` | 보기 셋: 결과(시리즈 · 상태 거르기, 처음은 확인 대기) · 실행 기록(상태 · 찾은 수 · 올린 수 · 거절 수 · 실패 이유 · 모델 · 차례 수 · 비용 · 끝난 까닭) · 시리즈(설정이 있는 시리즈). 보기 · 시리즈 · 상태는 주소 쿼리 `view` · `programId` · `status`에 남는다 |
+| `/collection/items/{id}` | 원본과 반영할 값을 칸별로 견주고, 같은 실수 보정 칸 · 출처 · 근거 구절 · 이어진 활동을 보인다. **정답 편집기**는 반영할 값으로 채워 정답 전체를 통째로 `PUT …/label`로 보낸다(이름 · 모집 기간 · 진행 기간 · 장소 · 링크 · 소개 · 조건 · 참가비 · 혜택 · 일정 줄 편집, "이 결과는 맞음", 글 피드백 2000자). 400의 칸 이름 안내는 그대로 보이고 라벨 지우기 · 공개 · 버리기(확인 대기만)가 있다 |
+| `/collection/instructions` | `?scope=COMMON` 또는 `?scope=PROGRAM&programId=`. 판 목록(본문 · 기준 판과의 diff) · 새 판 쓰기 · 적용 · 되돌리기(물러난 판을 다시 적용) · 후보 버리기 · 적용 기록, 최적화 실행(409 `NO_LABELS` · `OPTIMIZATION_IN_PROGRESS` 안내)과 목록, **후보 비교**(전후 칸별 일치율 학습용 · 확인용, "라벨이 적음", 기준 판 ↔ 후보 판 줄 단위 diff, 적용 · 버리기). 기다리거나 도는 최적화가 있으면 15초마다 다시 받는다 |
+| `/collection/accuracy` | `?programId=`. 실행별 일치율 SVG 선 그래프(판이 바뀐 실행에 점선)와 표, 최적화 전후. 시리즈를 비우면 공통 지침 최적화만 |
+| `/collection/tokens` | 서비스 토큰 목록 · 발급 · 거두기. 발급 응답의 `token`은 그 컴포넌트의 상태에만 두고 한 번만 보인다(복사 단추, 닫으면 사라져 다시 볼 수 없다). 쿼리 캐시 · 저장소 · 주소에 남기지 않는다 |
+
+- 줄 단위 비교는 새 의존성 없이 `shared/lib/line-diff.ts`(LCS)로 직접 짜고, 그래프도 SVG를 직접 그립니다.
+- 시리즈 고르기(`SeriesSelect`)는 설정이 있는 시리즈(`GET /v1/collection/programs`)에서 고릅니다. 설정을 아직 저장하지 않은 시리즈는 상세의 링크로 들어온 id만 "선택한 시리즈"로 보입니다.
+- 실행의 `stats`는 배치가 정하는 자유 모양이라 흔한 이름(차례 수 · 비용 · 끝난 까닭)만 풀어 쓰고 나머지 스칼라 값은 이름 그대로 보입니다.
 
 ## 로컬 확인
 
