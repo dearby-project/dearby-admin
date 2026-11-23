@@ -31,6 +31,45 @@ export {
   useRefreshCollection,
 } from './api/collection';
 export {
+  approveCandidate,
+  DISCOVERY_PAGE_SIZE,
+  dismissCandidate,
+  releaseDiscoveryExclusion,
+  requestDiscovery,
+  saveDiscoveryKeywords,
+  useCandidates,
+  useDiscoveryKeywords,
+  useDiscoveryOrganization,
+  useDiscoveryOverview,
+  useDiscoveryTargets,
+  type DiscoveryTargetFilter,
+} from './api/discovery';
+export {
+  CANDIDATE_STATUS_LABELS,
+  CANDIDATE_STATUSES,
+  DISCOVERY_STATUS_LABELS,
+  DISCOVERY_STATUSES,
+  DISCOVERY_TRIGGER_LABELS,
+  discoveryRunSummary,
+  discoveryStatusNote,
+  discoveryStopReason,
+} from './lib/discovery';
+export type {
+  CandidateApproveInput,
+  CandidateEvidence,
+  CandidatePage,
+  CandidateStatus,
+  CollectionCandidate,
+  DiscoveryKeywords,
+  DiscoveryOrganization,
+  DiscoveryOverview,
+  DiscoveryRun,
+  DiscoveryStats,
+  DiscoveryStatus,
+  DiscoveryTarget,
+  DiscoveryTargetPage,
+} from './model/discovery';
+export {
   collectionErrorMessage,
   FIELD_LABELS,
   FIELDS,
@@ -105,6 +144,10 @@ export {
   OptimizationStatusBadge,
   RunStatusBadge,
 } from './ui/StatusBadges';
+export {
+  CandidateStatusBadge,
+  DiscoveryStatusBadge,
+} from './ui/DiscoveryBadges';
 export { SeriesSelect } from './ui/SeriesSelect';
 export {
   correctionLines,

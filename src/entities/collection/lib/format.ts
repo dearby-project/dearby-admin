@@ -107,7 +107,7 @@ const number = (value: unknown): value is number =>
 const count = (value: number) => value.toLocaleString('ko-KR');
 
 /** 밀리초를 "45초" · "1분 23초"로 */
-function duration(ms: number) {
+export function duration(ms: number) {
   const seconds = Math.round(ms / 1000);
   if (seconds < 60) return `${seconds}초`;
   const minutes = Math.floor(seconds / 60);
@@ -117,6 +117,7 @@ function duration(ms: number) {
 const TOOL_LABELS: Record<string, string> = {
   fetch_page: '페이지 받기',
   submit_activity: '제출',
+  submit_candidate: '후보 제출',
   finish: '끝내기',
 };
 export const toolLabel = (name: string) => TOOL_LABELS[name] ?? name;

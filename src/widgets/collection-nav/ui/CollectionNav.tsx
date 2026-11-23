@@ -7,12 +7,13 @@ import { cn } from '@dearby/design-system';
 const TABS = [
   { label: '수집', href: '/collection', also: ['/collection/items'] },
   { label: '되풀이', href: '/collection/loop', also: [] },
+  { label: '대상 찾기', href: '/collection/discover', also: [] },
   { label: '지침', href: '/collection/instructions', also: [] },
   { label: '일치율', href: '/collection/accuracy', also: [] },
   { label: '서비스 토큰', href: '/collection/tokens', also: [] },
 ] as const;
 
-/** 자동 수집 화면들 사이의 이동줄(수집 · 되풀이 · 지침 · 일치율 · 서비스 토큰). 각 화면이 화면 머리 아래에 둔다 */
+/** 자동 수집 화면들 사이의 이동줄(수집 · 되풀이 · 대상 찾기 · 지침 · 일치율 · 서비스 토큰). 각 화면이 화면 머리 아래에 둔다 */
 export function CollectionNav() {
   const pathname = usePathname();
   const isCurrent = (tab: (typeof TABS)[number]) =>

@@ -103,6 +103,14 @@ const MESSAGES: Record<string, string> = {
   OPTIMIZATION_IN_PROGRESS: '같은 범위의 최적화가 이미 기다리거나 돌고 있어요',
   INSTRUCTION_DISCARDED: '버린 판은 적용할 수 없어요',
   INSTRUCTION_NOT_CANDIDATE: '후보 판만 버릴 수 있어요',
+  DISCOVERY_IN_PROGRESS: '지금 찾는 중이에요. 끝난 뒤에 다시 눌러 주세요',
+  ORGANIZATION_UNVERIFIED:
+    '확인되지 않은 조직은 찾을 수 없어요. 조직을 먼저 확인해 주세요',
+  NOT_EXCLUDED: '이미 제외가 아니에요. 새로 고친 뒤 상태를 확인해 주세요',
+  CANDIDATE_NOT_PENDING:
+    '확인 대기 중인 후보가 아니에요. 새로 고친 뒤 상태를 확인해 주세요',
+  PROGRAM_NAME_TAKEN:
+    '같은 이름의 시리즈가 이미 있어요. 이름을 바꾼 뒤 다시 눌러 주세요',
 };
 
 export function collectionErrorMessage(error: unknown, fallback: string) {
